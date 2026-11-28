@@ -50,6 +50,17 @@ final class RepSession: ObservableObject {
         }
     }
 
+    /// What reads the count: the pre-rendered recordings, a named system voice, or
+    /// empty for the best system voice the phone has. Stored as an identifier rather
+    /// than a name, because that is what `AVSpeechSynthesisVoice` can be looked up by,
+    /// and a voice deleted in the system settings simply falls back to the best one.
+    @Published var voiceIdentifier: String {
+        didSet {
+            UserDefaults.standard.set(voiceIdentifier, forKey: Self.voiceKey)
+            feedback.voiceIdentifier = voiceIdentifier
+        }
+    }
+
     /// Measurement mode shows the two tap zones; training mode is the plain counter.
     /// Sets are archived either way -- the history exists so a mis-tap on Reset costs
     /// nothing, and that is true in both modes. So is the label.
@@ -94,6 +105,7 @@ final class RepSession: ObservableObject {
     private static let measureKey = "isMeasuring"
     private static let vibrateKey = "vibrateOnRep"
     private static let speakKey = "speakCount"
+    private static let voiceKey = "announceVoice"
 
     private let motion = CMMotionManager()
     private let counter = RepCounter()
@@ -132,8 +144,14 @@ final class RepSession: ObservableObject {
         // Absent means first launch, where the tap should be on.
         vibrateOnRep = UserDefaults.standard.object(forKey: Self.vibrateKey) as? Bool ?? true
         speakCount = UserDefaults.standard.bool(forKey: Self.speakKey)
+        // The recordings are the better default: they play instantly and sound the same
+        // on every phone, where a system voice is compact unless its owner went and
+        // downloaded a better one.
+        voiceIdentifier = UserDefaults.standard.string(forKey: Self.voiceKey)
+            ?? Feedback.clipsIdentifier
         feedback.vibrate = vibrateOnRep
         feedback.speak = speakCount
+        feedback.voiceIdentifier = voiceIdentifier
         link.onCommand = { [weak self] cmd in
             guard let self else { return }
             switch cmd {
@@ -167,7 +185,12 @@ final class RepSession: ObservableObject {
             note: nil,
             rawFile: String(name),
             kind: "wrist",
-            machine: metadata[WristRecordingFile.Key.machine] as? String
+            machine: metadata[WristRecordingFile.Key.machine] as? String,
+            // Taps made on the wrist during the set. Without storing them the recording
+            // could only ever be judged against a total, never repetition by
+            // repetition.
+            manualMarks: metadata[WristRecordingFile.Key.marks] as? [Double] ?? [],
+            manualBottoms: metadata[WristRecordingFile.Key.bottoms] as? [Double] ?? []
         )
         store.importFile(at: url, record: record)
         message = "Aufnahme von der Uhr empfangen: \(record.machine ?? "—")"
@@ -178,6 +201,24 @@ final class RepSession: ObservableObject {
         link.activate()
         link.refreshStatus()
         watchStatus = link.linkStatus
+    }
+
+    // MARK: - Announcement voice
+
+    /// The voice the bundled recordings were made with, or nil when this build has
+    /// none -- they are rendered by a script rather than carried in the repository.
+    var clipVoiceName: String? { feedback.clipVoiceName }
+
+    /// Reads a sample number in the currently chosen voice, for the settings sheet.
+    /// Which voice sounds better is not a question anyone can answer from a list of
+    /// names, and trying them out mid-set is no way to find out either.
+    func previewVoice() {
+        feedback.speakSample()
+    }
+
+    /// Paired with `previewVoice`, for when the settings sheet closes.
+    func endVoicePreview() {
+        feedback.endPreview()
     }
 
     // MARK: - Marking repetitions by hand

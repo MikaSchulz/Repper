@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Everything that is not needed while a set is running: handing data over, the watch
@@ -42,6 +43,9 @@ struct SettingsView: View {
                 archive = store.exportArchiveURL()
                 building = false
             }
+            // A sample holds the audio session, which ducks other apps' audio for as
+            // long as it is held. The sheet closing is where that has to end.
+            .onDisappear { session.endVoicePreview() }
         }
     }
 
@@ -51,14 +55,57 @@ struct SettingsView: View {
         Section {
             Toggle("Vibration", isOn: $session.vibrateOnRep)
             Toggle("Zahl ansagen", isOn: $session.speakCount)
+            if session.speakCount {
+                Picker("Stimme", selection: $session.voiceIdentifier) {
+                    if let recorded = session.clipVoiceName {
+                        Text("Aufnahme · \(recorded)").tag(Feedback.clipsIdentifier)
+                    }
+                    Text("Automatisch").tag("")
+                    ForEach(AVSpeechSynthesisVoice.germanVoices, id: \.identifier) {
+                        Text(label(for: $0)).tag($0.identifier)
+                    }
+                }
+                Button("Probe hören") { session.previewVoice() }
+            }
         } header: {
             Text("Rückmeldung pro Wiederholung")
         } footer: {
-            Text("Mit dem Handy auf dem Stapel liest niemand den Zähler. Die Ansage "
-                 + "spielt auch bei stummgeschaltetem Klingelton und mischt sich unter "
-                 + "laufende Musik. Beides meldet erst, wenn der Zähler bestätigt hat — "
-                 + "etwa eine halbe Sekunde nach der Wiederholung.")
+            Text(feedbackFooter)
         }
+    }
+
+    /// A voice's name plus whatever distinguishes it from the one above it in the list:
+    /// its quality step, and an accent that is not German, which is otherwise easy to
+    /// pick by accident from a column of first names.
+    private func label(for voice: AVSpeechSynthesisVoice) -> String {
+        var label = voice.name
+        switch voice.quality {
+        case .premium: label += " · Premium"
+        case .enhanced: label += " · Erweitert"
+        default: break
+        }
+        if voice.language != "de-DE" { label += " · \(voice.language)" }
+        return label
+    }
+
+    private var feedbackFooter: String {
+        let feedback = "Mit dem Handy auf dem Stapel liest niemand den Zähler. Die "
+            + "Ansage spielt auch bei stummgeschaltetem Klingelton und mischt sich "
+            + "unter laufende Musik. Beides meldet erst, wenn der Zähler bestätigt "
+            + "hat — etwa eine halbe Sekunde nach der Wiederholung."
+        guard session.speakCount else { return feedback }
+        // No fixed menu path: iOS moved the voices from "Gesprochene Inhalte" to
+        // "Lesen & Sprechen", and a footer that sends someone to a submenu their phone
+        // does not have reads as "this does not work here".
+        let voices = "\n\nAutomatisch nimmt die beste installierte deutsche Stimme. "
+            + "Natürlich klingende sind nicht vorinstalliert: in den iOS-Einstellungen "
+            + "unter Bedienungshilfen eine deutsche Stimme in Premium laden — je nach "
+            + "iOS-Version unter „Gesprochene Inhalte“ oder „Lesen & Sprechen“. Danach "
+            + "steht sie hier zur Wahl."
+        guard session.clipVoiceName != nil else { return feedback + voices }
+        return feedback + "\n\nDie Aufnahme ist mitgeliefert: fertig gesprochene Zahlen "
+            + "bis 50. Sie startet ohne Anlauf und klingt auf jedem Gerät gleich, "
+            + "während eine Stimme erst anspringen muss." + voices
     }
 
     // MARK: - Export

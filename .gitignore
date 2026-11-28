@@ -21,3 +21,7 @@ data/*.tab
 # synthetische Testaufnahmen: deterministisch erzeugt
 #   python3 scripts/make_fixtures.py
 test/fixtures/
+
+# Vorgerenderte Zahlen-Ansagen: 1,9 MB, mit einer Stimme nach Wahl neu zu erzeugen
+#   scripts/render_counts.sh "Anna (Premium)"
+ios/Repper/Counts/
