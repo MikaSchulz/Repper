@@ -270,11 +270,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Repper/Repper.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = L8NH3GL553;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Repper startet auf der Uhr eine Workout-Sitzung, damit sie waehrend des Satzes weiterzaehlt.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Repper startet auf der Uhr eine Workout-Sitzung, damit sie waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
@@ -297,11 +300,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Repper/Repper.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = L8NH3GL553;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Repper startet auf der Uhr eine Workout-Sitzung, damit sie waehrend des Satzes weiterzaehlt.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Repper startet auf der Uhr eine Workout-Sitzung, damit sie waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
@@ -330,6 +336,7 @@
 				DEVELOPMENT_TEAM = L8NH3GL553;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Repper;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Repper startet eine Workout-Sitzung, damit die Uhr waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Repper startet eine Workout-Sitzung, damit die Uhr waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_WKApplication = YES;
@@ -359,6 +366,7 @@
 				DEVELOPMENT_TEAM = L8NH3GL553;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Repper;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Repper startet eine Workout-Sitzung, damit die Uhr waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Repper startet eine Workout-Sitzung, damit die Uhr waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_WKApplication = YES;
