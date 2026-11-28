@@ -18,7 +18,14 @@ export const DEFAULTS = {
   confirmLagS: 0.35,  // a peak is only counted once this much newer data exists
   sightings: 2,       // a peak must survive this many consecutive analyses
   minWindowS: 4.0,    // do not judge a window shorter than this
-  minSnr: 0.5,        // movement band vs. sensor noise; below this the window is idle
+  minVelocity: 0.02,  // p90(|v|) below this [m/s]: nothing is moving
+  travelFrac: 0.45,   // a lobe counts at this fraction of the set's median travel
+  // 0.45 is the middle of a broad basin: 0.35 to 0.60 all land between 17 and 19
+  // errors over 38 real recordings, and it rises on both sides -- 0.20 gives 21,
+  // 0.80 gives 29. The old 0.30 sat on the shoulder, which is the worst place to
+  // stand. It also has a meaning outside the data: a repetition has to cover about
+  // half the usual range, which is what makes a half repetition not one.
+  baselineSpanS: 20,  // the zero line is a moving average over this span [s]
 };
 
 export function hampel(x, win) {
@@ -164,19 +171,28 @@ export function analyseWindow(samples, opt = {}) {
   const abs = Float64Array.from(vel, Math.abs).sort();
   const scale = abs[Math.floor(0.9 * (abs.length - 1))];
 
-  // Idle-window guard. The prominence threshold is relative to the window's own
-  // amplitude, so a window holding nothing but sensor noise would have that
-  // noise rescaled into "repetitions". Movement lives well below ~3 Hz, sensor
-  // noise does not, so the ratio of the smoothed component to the residual
-  // separates the two independently of how slow or light the set is.
+  // Idle-window guard. The prominence threshold is a fraction of the window's own
+  // amplitude, so a window holding nothing but sensor noise would have that noise
+  // rescaled into "repetitions". The scale is its own guard: a phone lying still
+  // integrates to a velocity that no real movement comes near.
+  //
+  // This used to compare movement-band energy against residual energy on acceleration.
+  // That measure is not merely tight here, it is backwards: slow movement has little
+  // acceleration by its nature, so a genuine set on a weight stack read 0.44 and was
+  // dropped, while a phone left untouched for 102 s read 0.66 and was let through to
+  // count 16 repetitions. Velocity separates those two by a factor of 18.
   const band = movingAverage(acc, Math.round(0.3 * o.fs));
   const resid = acc.map((a, i) => a - band[i]);
-  const snr = std(band) / (std(resid) || 1e-9);
-  const quiet = snr < o.minSnr || (tg[tg.length - 1] - tg[0]) < o.minWindowS;
+  const snr = std(band) / (std(resid) || 1e-9);   // reported only, for diagnostics
+  const quiet = scale < o.minVelocity || (tg[tg.length - 1] - tg[0]) < o.minWindowS;
 
-  const peaks = quiet ? [] : findPeaks(vel, Math.round(o.minRepS * o.fs), o.promFrac * scale);
+  const lobeInfo = {fullLobes: 0, wholeLobes: []};
+  const peaks = quiet ? [] : countLobes(vel, o, lobeInfo);
 
-  return {tg, acc, vel, peaks, rate, snr, quiet};
+  // Time spans of the lobes the window sees whole. A lobe is one repetition by
+  // definition, so anything counted twice inside one of these was counted twice.
+  const wholeLobes = lobeInfo.wholeLobes.map(([a, b]) => [tg[a], tg[b]]);
+  return {tg, acc, vel, peaks, rate, snr, quiet, fullLobes: lobeInfo.fullLobes, wholeLobes};
 }
 
 /** Streaming counter.
@@ -186,6 +202,63 @@ export function analyseWindow(samples, opt = {}) {
  *  the stack into the starting position looks like a repetition until two real ones have
  *  set the scale, and then it disappears from both the number and the curve.
  */
+/** Put the zero line where the movement actually is, locally.
+ *
+ *  Lobes are read off sign changes, so the zero line decides where a repetition ends.
+ *  The polynomial detrend removes drift over the whole window and leaves a residual
+ *  offset that wanders; where it sits above zero, consecutive repetitions never dip
+ *  below the line and merge into one lobe. On a 149 s set of 70 fast repetitions that
+ *  cost 27 of them. Subtracting a slow moving average fixes the line without touching
+ *  the shape at the scale of a repetition.
+ */
+function recentre(v, o) {
+  if (!(o.baselineSpanS > 0)) return v;
+  const base = movingAverage(v, Math.max(1, Math.round(o.baselineSpanS * o.fs)));
+  return v.map((x, i) => x - base[i]);
+}
+
+function countLobes(vRaw, o, out) {
+  const v = recentre(vRaw, o);
+  const starts = [], ends = [];
+  for (let i = 1; i < v.length; i++) {
+    if (v[i] > 0 && v[i - 1] <= 0) starts.push(i);
+    if (v[i] <= 0 && v[i - 1] > 0) ends.push(i);
+  }
+  if (v[0] > 0) starts.unshift(0);
+  if (v[v.length - 1] > 0) ends.push(v.length);
+  if (!starts.length || !ends.length) return [];
+  if (ends[0] < starts[0]) ends.shift();
+
+  const peaks = [], travel = [], atEdge = [], bounds = [];
+  const n = Math.min(starts.length, ends.length);
+  for (let k = 0; k < n; k++) {
+    const a = starts[k], b = ends[k];
+    if (b - a < 3) continue;
+    let best = a, sum = 0;
+    for (let i = a; i < b; i++) if (v[i] > v[best]) best = i;
+    // Trapezoid, matching the offline reference: with rectangles the two ports drifted
+    // apart on a lobe that sat exactly on the threshold.
+    for (let i = a; i < b - 1; i++) sum += 0.5 * (v[i] + v[i + 1]);
+    peaks.push(best);
+    travel.push(sum / o.fs);
+    atEdge.push(a === 0 || b >= v.length);
+    bounds.push([a, Math.min(b - 1, v.length - 1)]);
+  }
+  if (out) {
+    out.fullLobes = atEdge.filter(e => !e).length;
+    out.wholeLobes = bounds.filter((_, k) => !atEdge[k]);
+  }
+  if (!peaks.length) return [];
+  // One bar for every lobe. A higher bar for lobes the window cut off, a median taken
+  // over a lobe's neighbours rather than all of them, and a minimum number of whole
+  // lobes were each measured against 38 real recordings and each cost nothing; removed
+  // together they left 22 errors where all three present gave 23.
+  const bar = o.travelFrac * median(travel);
+  const keep = [];
+  for (let k = 0; k < peaks.length; k++) if (travel[k] >= bar) keep.push(peaks[k]);
+  return keep;
+}
+
 export class RepCounter {
   constructor(opt = {}) {
     this.o = {...DEFAULTS, ...opt};
@@ -232,6 +305,10 @@ export class RepCounter {
     this.last = r;
     if (!r) return null;
 
+    // A lobe is judged against the travel of its neighbours, and a window at the start
+    // of a set holds mostly lobes its own edges cut off — with no complete ones to
+    // compare against, anything passes, and the frontier never takes a commit back. On
+    // a slow set that put two phantom repetitions into the first seven seconds.
     // Bootstrap: the cadence is unknown, and a detrend over roughly one repetition can
     // split that repetition in two. Commit nothing until the window covers at least
     // three apparent repetition periods.
@@ -264,8 +341,40 @@ export class RepCounter {
     }
     this.pending = seen.filter(e => e[1] < this.o.sightings);
 
+    this.mergeInsideLobes(r);
     this.resolvePhases(r);
     return r;
+  }
+
+  /** Repetitions sharing one whole lobe were one repetition all along.
+   *
+   *  Early in a slow set the window is short relative to a single repetition, the
+   *  detrend oscillates across it, and the crossings that creates split that
+   *  repetition into several commits. Two repetitions later the same span sits inside
+   *  one lobe, and a lobe is one repetition — so the commits inside it collapse to the
+   *  first. Only lobes the window sees whole are used: one cut off by the window's own
+   *  edge proves nothing.
+   *
+   *  Re-deriving the entire window instead was tried and is far worse (87 against 39
+   *  over the recorded sets). The frontier is not merely conservative — it accumulates
+   *  evidence across passes, and discarding that leaves the count at the mercy of
+   *  whatever the newest window happens to think.
+   */
+  mergeInsideLobes(r) {
+    if (!r.wholeLobes || !r.wholeLobes.length || this.reps.length < 2) return;
+    let kept = this.reps, phases = this.phases;
+    for (const [lo, hi] of r.wholeLobes) {
+      const inside = kept.filter(t => t >= lo && t <= hi);
+      if (inside.length < 2) continue;
+      for (const extra of inside.slice(1)) {
+        const i = kept.indexOf(extra);
+        if (i >= 0) { kept.splice(i, 1); phases.splice(i, 1); }
+      }
+    }
+    if (kept.length === this.reps.length) return;
+    this.reps = kept;
+    this.phases = phases;
+    this.frontier = this.reps.length ? this.reps[this.reps.length - 1] : -Infinity;
   }
 
   /** Fill in concentric/eccentric durations for repetitions whose eccentric lobe has

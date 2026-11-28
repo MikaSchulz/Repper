@@ -192,7 +192,7 @@ def find_peaks(x: np.ndarray, min_distance: int = 1, min_prominence: float = 0.0
     """Return (indices, prominences), highest-first greedy distance filtering."""
     peaks = _local_maxima(np.asarray(x, dtype=float))
     if len(peaks) == 0:
-        return np.array([], dtype=int), np.array([])
+        return np.array([], dtype=int), np.array([]), np.array([], dtype=bool)
     prom = _prominences(x, peaks)
     keep_mask = prom >= min_prominence
     peaks, prom = peaks[keep_mask], prom[keep_mask]
@@ -206,6 +206,82 @@ def find_peaks(x: np.ndarray, min_distance: int = 1, min_prominence: float = 0.0
             kept.append(idx)
     kept = np.array(sorted(kept, key=lambda k: peaks[k]), dtype=int)
     return peaks[kept], prom[kept]
+
+
+# --------------------------------------------------------------------------
+# Step 8b: repetitions as velocity lobes
+# --------------------------------------------------------------------------
+
+def recentre(v: np.ndarray, fs: float, span_s: float) -> np.ndarray:
+    """Put the zero line where the movement actually is, locally.
+
+    Lobes are read off sign changes, so the zero line decides where one repetition
+    ends. The polynomial detrend removes drift over the whole window, which leaves a
+    residual offset that wanders: where it sits above zero, consecutive repetitions
+    never dip below the line and merge into one lobe. On a 149 s set of 70 fast
+    repetitions that cost 27 of them -- 54 lobes for 70 repetitions.
+
+    Subtracting a slow moving average fixes the line without touching the shape at the
+    scale of a repetition: 20 s is an order of magnitude above the fastest cadence and
+    still well inside the 60 s the live counter sees.
+    """
+    if span_s <= 0:
+        return v
+    win = max(1, int(round(span_s * fs)))
+    return v - moving_average(v, win)
+
+
+def positive_lobes(v: np.ndarray, fs: float):
+    """Split the velocity into concentric lobes: (peak index, travel) per lobe.
+
+    A repetition is one positive lobe bounded by zero crossings — the concentric
+    phase — which is the model the published method already works in, since it reads
+    the contraction phases off the same crossings. Counting the lobe rather than the
+    peaks inside it matters for slow repetitions: a slow lobe is broad and flat, and
+    the ripples riding on it clear any fixed minimum spacing several times over. On
+    real 8 s repetitions the peak detector returns 47 peaks for 13 repetitions, with
+    median spacing 1.85 s against a true cadence of 8.0 s. Those ripples never cross
+    zero, so the lobe survives them.
+
+    A lobe touching either end of the window is reported as such: only part of it is
+    visible, so nothing about it can be proved -- which is what the merging step needs
+    to know. Nothing judges it differently when counting any more. A higher bar for cut
+    lobes, a median taken over a lobe's neighbours rather than all of them, and a
+    minimum number of whole lobes were each measured against 38 real recordings and each
+    cost exactly nothing; removed together they left 22 errors where all three present
+    gave 23.
+
+    `travel` is the lobe's integral: how far the load actually moved. A stack ringing
+    after the weight lands produces lobes with almost no travel, and a repetition that
+    only goes half way produces a short one.
+    """
+    pos = (v > 0).astype(np.int8)
+    edge = np.diff(pos)
+    idx = np.flatnonzero(edge)
+    starts = idx[edge[idx] > 0] + 1
+    ends = idx[edge[idx] < 0] + 1
+    # A recording that already starts inside a concentric phase has no rising crossing
+    # before it, and one that stops inside one has no falling crossing after it. Both
+    # are repetitions; without this the first or last of a set is silently lost, which
+    # cost exactly one repetition on eight of the synthetic machines.
+    edge_lobe = []
+    if pos[0]:
+        starts = np.concatenate([[0], starts])
+    if pos[-1]:
+        ends = np.concatenate([ends, [len(v)]])
+    if len(starts) == 0 or len(ends) == 0:
+        return np.array([], dtype=int), np.array([]), np.array([], dtype=bool)
+    if ends[0] < starts[0]:
+        ends = ends[1:]
+    n = min(len(starts), len(ends))
+    peaks, travel = [], []
+    for a, b in zip(starts[:n], ends[:n]):
+        if b - a < 3:
+            continue
+        peaks.append(a + int(np.argmax(v[a:b])))
+        travel.append(float(np.trapezoid(v[a:b], dx=1.0 / fs)))
+        edge_lobe.append(a == 0 or b >= len(v))
+    return np.array(peaks, dtype=int), np.array(travel), np.array(edge_lobe)
 
 
 # --------------------------------------------------------------------------
@@ -263,12 +339,13 @@ def detect_reps(
     az,
     fs: float = 100.0,
     min_rep_s: float = 0.6,
-    prominence_frac: float = 0.30,
+    travel_frac: float = 0.45,
+    baseline_span_s: float = 20.0,
     smooth_s: float = 0.25,
     hampel_s: float = 0.10,
     baseline_s: float | None = None,
     detrend_order: int | None = None,
-    min_snr: float = 0.5,
+    min_velocity: float = 0.02,
     gravity_removed: bool = False,
 ) -> RepDetection:
     """Full pipeline: raw tri-axial acceleration -> repetition count and phases.
@@ -318,15 +395,26 @@ def detect_reps(
     resid = accel - band
     snr = float(band.std() / resid.std()) if resid.std() > 0 else np.inf
 
-    if snr < min_snr:
+    # Idle guard. The prominence threshold is a fraction of the window's own amplitude,
+    # so a window holding nothing but sensor noise would have that noise rescaled into
+    # "repetitions". The scale itself is the guard: a phone lying still integrates to a
+    # velocity that no real movement comes near.
+    #
+    # This used to compare movement-band energy against residual energy on acceleration.
+    # That measure is wrong here and not merely tight: slow movement has little
+    # acceleration by its nature, so on a real stack set it read 0.44 and dropped the
+    # set, while a phone lying untouched for 102 s read 0.66 and was let through to
+    # count 16 repetitions. Velocity separates the same two by a factor of 18.
+    scale = np.percentile(np.abs(v), 90)
+    if scale < min_velocity:
         peaks, prom = np.array([], dtype=int), np.array([])
     else:
-        scale = np.percentile(np.abs(v), 90)
-        peaks, prom = find_peaks(
-            v,
-            min_distance=max(1, int(round(min_rep_s * fs))),
-            min_prominence=prominence_frac * scale if scale > 0 else 0.0,
-        )
+        peaks, travel, _ = positive_lobes(recentre(v, fs, baseline_span_s), fs)
+        if len(peaks):
+            keep = travel >= travel_frac * np.median(travel)
+            peaks, prom = peaks[keep], travel[keep]
+        else:
+            prom = travel
 
     det = RepDetection(fs=fs, t=tt, accel=accel, velocity=v, peaks=peaks,
                        prominences=prom, snr=snr, detrend_order=order)

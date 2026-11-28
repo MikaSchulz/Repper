@@ -149,6 +149,62 @@ enum Signal {
         return kept.sorted()
     }
 
+    /// Subtract a slow moving average, so the zero line follows the movement locally
+    /// rather than being wherever the polynomial detrend happened to leave it.
+    static func recentre(_ v: [Double], fs: Double, spanS: Double) -> [Double] {
+        guard spanS > 0 else { return v }
+        let base = movingAverage(v, window: Swift.max(1, Int((spanS * fs).rounded())))
+        return (0..<v.count).map { v[$0] - base[$0] }
+    }
+
+    /// Split the velocity into concentric lobes: the peak inside each one, how far the
+    /// load travelled over it, and whether the window cut it off.
+    ///
+    /// A repetition is one positive lobe bounded by zero crossings — the concentric
+    /// phase, read off the same crossings the contraction phases are. Counting the lobe
+    /// rather than the peaks inside it is what makes slow repetitions work: a slow lobe
+    /// is broad and flat, and the ripples riding on it clear any fixed minimum spacing
+    /// several times over while never crossing zero themselves. On real 8 s repetitions
+    /// the peak detector returned 47 peaks for 13 repetitions.
+    static func positiveLobes(_ v: [Double], fs: Double)
+        -> (peaks: [Int], travel: [Double], atEdge: [Bool], bounds: [(Int, Int)]) {
+        guard v.count > 3 else { return ([], [], [], []) }
+        var starts: [Int] = []
+        var ends: [Int] = []
+        for i in 1..<v.count {
+            if v[i] > 0 && v[i - 1] <= 0 { starts.append(i) }
+            if v[i] <= 0 && v[i - 1] > 0 { ends.append(i) }
+        }
+        // A window that already starts inside a concentric phase has no rising crossing
+        // before it, and one that stops inside one has no falling crossing after it.
+        if v[0] > 0 { starts.insert(0, at: 0) }
+        if v[v.count - 1] > 0 { ends.append(v.count) }
+        guard !starts.isEmpty, !ends.isEmpty else { return ([], [], [], []) }
+        if ends[0] < starts[0] { ends.removeFirst() }
+
+        var peaks: [Int] = []
+        var travel: [Double] = []
+        var atEdge: [Bool] = []
+        var bounds: [(Int, Int)] = []
+        for k in 0..<Swift.min(starts.count, ends.count) {
+            let a = starts[k], b = ends[k]
+            if b - a < 3 { continue }
+            var best = a
+            for i in a..<b where v[i] > v[best] { best = i }
+            // Trapezoid, matching the offline reference: with rectangles the two ports
+            // drifted apart on a lobe that sat exactly on the threshold.
+            var sum = 0.0
+            if b - a > 1 {
+                for i in a..<(b - 1) { sum += 0.5 * (v[i] + v[i + 1]) }
+            }
+            peaks.append(best)
+            travel.append(sum / fs)
+            atEdge.append(a == 0 || b >= v.count)
+            bounds.append((a, b))
+        }
+        return (peaks, travel, atEdge, bounds)
+    }
+
     /// Topographic prominence of one peak: how far it rises above the higher of the
     /// two valleys flanking it. The same measure `findPeaks` thresholds on, exposed
     /// so a confirmed repetition can record how pronounced it actually was.

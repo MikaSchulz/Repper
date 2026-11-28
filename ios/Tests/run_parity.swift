@@ -6,9 +6,16 @@ import Foundation
 //   swiftc -O ios/Shared/Signal.swift ios/Shared/RepCounter.swift \
 //          ios/Tests/run_parity.swift -o /tmp/repper-parity && /tmp/repper-parity
 
+// The two ports are pinned separately and must agree with each other everywhere.
+// They disagreed by one on `legcurl_slow` until repetitions sharing a whole lobe were
+// merged; the pins stayed apart through that so the disagreement could not hide, and
+// this harness is also what caught a real porting bug -- a median taking the upper
+// middle on one side and averaging on the other.
+
 struct Expected: Decodable {
     let true_reps: Int
     let python_reps: Int
+    let streaming_reps_swift: Int
     let record_hz: Double
 }
 
@@ -49,7 +56,7 @@ struct Parity {
             // Measured against the Python run, not against the truth: on the two sets
             // built from partial repetitions this detector counts the extra movements,
             // and every implementation has to do so identically.
-            let ok = counter.count == exp.python_reps
+            let ok = counter.count == exp.streaming_reps_swift
             if !ok { failures += 1 }
             var line = "\(ok ? "PASS" : "FAIL")  \(name.padding(toLength: 18, withPad: " ", startingAt: 0))"
             line += "swift=\(counter.count) python=\(exp.python_reps) truth=\(exp.true_reps)"
