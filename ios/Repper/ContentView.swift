@@ -9,54 +9,21 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(spacing: 10) {
-            modePicker
-
-            // Measurement mode only: the upper zone marks the top of a repetition, the
-            // lower one the bottom where the load is lowest and the next begins. Two taps
-            // bracket a repetition, which is what makes the count checkable at all.
-            // Training mode drops both -- with the phone on the stack they cannot be
-            // reached anyway, and the plot gets the room.
-            VStack(spacing: 0) {
-                VStack(spacing: 10) {
-                    counter
-                    VelocityPlot(values: session.velocity, peaks: session.peaks,
-                                 manualMarks: session.manualMarkIndices,
-                                 manualBottoms: session.manualBottomIndices)
-                        .frame(maxHeight: .infinity)
-                        .overlay(alignment: .topTrailing) { markBadge }
-                        .overlay(alignment: .bottom) {
-                            if session.isMeasuring { zoneHint }
-                        }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { if session.isMeasuring { session.mark(.top) } }
-
-                if session.isMeasuring {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Color.orange.opacity(session.isRunning ? 0.20 : 0.07))
-                        .frame(height: 190)
-                        .overlay { zoneLabel("UNTEN", "arrow.down.to.line", .orange) }
-                        .contentShape(Rectangle())
-                        .onTapGesture { session.mark(.bottom) }
-                        .padding(.top, 6)
+        GeometryReader { geo in
+            // Landscape is not the same screen turned sideways: a portrait stack has
+            // 390 points of height there and everything in it collapses. The counter
+            // and the controls go to a narrow column on the left, leaving the full
+            // height to the plot and the tap zones, which are what a set is read from.
+            Group {
+                if geo.size.width > geo.size.height {
+                    landscapeLayout
+                } else {
+                    portraitLayout
                 }
             }
-
-            if let message = session.message {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-            }
-            stats
-            seriesStrip
-            secondaryControls
-            startButton
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 6)
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showHistory) { HistoryView(store: session.store) }
@@ -82,24 +49,114 @@ struct ContentView: View {
         }
     }
 
+
+    // MARK: - Layouts
+
+    private var portraitLayout: some View {
+        VStack(spacing: 10) {
+            modePicker
+
+            // Measurement mode only: the upper zone marks the top of a repetition, the
+            // lower one the bottom where the load is lowest and the next begins. Two taps
+            // bracket a repetition, which is what makes the count checkable at all.
+            // Training mode drops both -- with the phone on the stack they cannot be
+            // reached anyway, and the plot gets the room.
+            VStack(spacing: 10) {
+                counter
+                plotWithZones
+            }
+
+            if let message = session.message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+            stats
+            seriesStrip
+            secondaryControls
+            startButton
+        }
+    }
+
+    private var landscapeLayout: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 8) {
+                modePicker
+                counterView(size: 62)
+                stats
+                // Both modes carry a label -- the exercise in training, the series in
+                // measurement -- and landscape was still hiding it in training.
+                seriesStrip
+                Spacer(minLength: 0)
+                secondaryControlsStacked
+                startButton(titleSize: 26, padding: 18)
+            }
+            .frame(width: 208)
+
+            plotWithZones
+        }
+    }
+
+    /// The curve across the whole area, with the two tap zones as its halves.
+    ///
+    /// They used to be stacked: the curve lived in the upper view and the lower one was
+    /// an empty orange strip. Half the height showed nothing, and the half that did was
+    /// the half a repetition only spends going up.
+    private var plotWithZones: some View {
+        VelocityPlot(values: session.velocity, peaks: session.peaks,
+                     manualMarks: session.manualMarkIndices,
+                     manualBottoms: session.manualBottomIndices)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) { markBadge }
+            .overlay {
+                if session.isMeasuring {
+                    VStack(spacing: 0) {
+                        tapZone("OBEN", "arrow.up.to.line", .blue, .bottom) {
+                            session.mark(.top)
+                        }
+                        tapZone("UNTEN", "arrow.down.to.line", .orange, .top) {
+                            session.mark(.bottom)
+                        }
+                    }
+                }
+            }
+    }
+
+    private func tapZone(_ title: String, _ symbol: String, _ tint: Color,
+                         _ edge: Alignment, _ action: @escaping () -> Void) -> some View {
+        Rectangle()
+            .fill(tint.opacity(session.isRunning ? 0.10 : 0.04))
+            .overlay(alignment: edge) {
+                zoneLabel(title, symbol, tint).padding(.vertical, 6)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+    }
+
     // MARK: - Count
 
-    private var counter: some View {
+    private var counter: some View { counterView(size: 96) }
+
+    private func counterView(size: CGFloat) -> some View {
         VStack(spacing: 0) {
             if let seconds = session.countdown {
                 Text("\(seconds)")
-                    .font(.system(size: 96, weight: .bold, design: .rounded))
+                    .font(.system(size: size, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.orange)
                 Text("START IN").font(.caption2).tracking(2).foregroundStyle(.secondary)
             } else {
+                // No live phase label under the count: whether this moment is the way
+                // up or the way down is something the lifter knows better than the
+                // phone does. What is worth knowing about the phases is how long each
+                // one took, and that is in the stats row as con / ecc.
                 Text("\(session.count)")
-                    .font(.system(size: 96, weight: .bold, design: .rounded))
+                    .font(.system(size: size, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                Text(session.phaseLabel.uppercased())
-                    .font(.caption2).tracking(2).foregroundStyle(.secondary)
             }
         }
     }
@@ -183,15 +240,28 @@ struct ContentView: View {
     // MARK: - Controls
 
     private var secondaryControls: some View {
-        HStack(spacing: 6) {
-            smallButton("Timer", session.startDelay == 0 ? "aus" : "\(session.startDelay)s") {
-                session.startDelay = nextDelay(after: session.startDelay)
-            }
-            smallButton("Verlauf", "\(session.store.records.count)") { showHistory = true }
-            smallButton("Reset", nil) { session.reset() }
-            smallButton("Mehr", nil) { showSettings = true }
+        HStack(spacing: 6) { timerButton; historyButton; resetButton; moreButton }
+    }
+
+    /// Two rows in the narrow landscape column: four across 200 points leaves 46 each,
+    /// which is not enough for a word and a number under it.
+    private var secondaryControlsStacked: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) { timerButton; historyButton }
+            HStack(spacing: 6) { resetButton; moreButton }
         }
     }
+
+    private var timerButton: some View {
+        smallButton("Timer", session.startDelay == 0 ? "aus" : "\(session.startDelay)s") {
+            session.startDelay = nextDelay(after: session.startDelay)
+        }
+    }
+    private var historyButton: some View {
+        smallButton("Verlauf", "\(session.store.records.count)") { showHistory = true }
+    }
+    private var resetButton: some View { smallButton("Reset", nil) { session.reset() } }
+    private var moreButton: some View { smallButton("Mehr", nil) { showSettings = true } }
 
     /// Training counts and nothing else. Measurement adds the tap zones and marks the
     /// set as reference data in the history. Both modes carry a label.
@@ -260,7 +330,9 @@ struct ContentView: View {
     }
 
     /// The one control that has to be hit while lying on a bench: full width, thumb-sized.
-    private var startButton: some View {
+    private var startButton: some View { startButton(titleSize: 30, padding: 26) }
+
+    private func startButton(titleSize: CGFloat, padding: CGFloat) -> some View {
         Button {
             if session.isRunning || session.countdown != nil {
                 session.stop()
@@ -269,9 +341,9 @@ struct ContentView: View {
             }
         } label: {
             Text(startTitle)
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: titleSize, weight: .bold, design: .rounded))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 26)
+                .padding(.vertical, padding)
                 .background(startColor)
                 .foregroundStyle(session.isRunning || session.countdown != nil
                                  ? Color.white : Color.black)
@@ -303,11 +375,13 @@ struct VelocityPlot: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let lo = (values.min() ?? -1)
-            let hi = (values.max() ?? 1)
-            let span = max(hi - lo, 0.0001)
+            // Scaled symmetrically about zero, so the middle of the plot is standing
+            // still and the two halves mean up and down -- which is what the two tap
+            // zones over it mean. Scaling to min...max instead let the zero line sit
+            // wherever the data put it, and move as the set went on.
+            let peak = max(values.map(abs).max() ?? 1, 0.0001)
             let x = { (i: Int) in Double(i) / Double(max(values.count - 1, 1)) * w }
-            let y = { (v: Double) in h - (v - lo) / span * h }
+            let y = { (v: Double) in h / 2 - v / peak * (h / 2 - 6) }
 
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.04))
@@ -344,9 +418,6 @@ struct VelocityPlot: View {
                             .frame(width: 2, height: 14)
                             .position(x: x(i), y: h - 8)
                     }
-                } else {
-                    Text("Geschwindigkeit (integriert)")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
