@@ -14,11 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from repper.io import load                                    # noqa: E402
-from repper.pipeline import (GRAVITY, detect_reps, find_peaks,  # noqa: E402
-                             hampel, magnitude, resample_uniform)
+from repper.pipeline import (GRAVITY, auto_detrend_order,       # noqa: E402
+                             detect_reps, find_peaks, hampel, magnitude,
+                             resample_uniform)
 from repper.synth import make_set                              # noqa: E402
 
 FIX = ROOT / "test" / "fixtures"
+REAL = ROOT / "test" / "real"
 
 
 class TestBuildingBlocks(unittest.TestCase):
@@ -106,6 +108,84 @@ class TestKnownLimits(unittest.TestCase):
                      rng=np.random.default_rng(42))
         self.assertEqual(s.count, 10)
         self.assertEqual(detect_reps(s.t, s.ax, s.ay, s.az).count, 12)
+
+
+class TestDriftOverLongSets(unittest.TestCase):
+    """A whole set goes into the offline pipeline at once; the live counter sees 60 s.
+
+    Found on a real 189 s set with 52 repetitions: order 2 counted 49, because over three
+    minutes the parabola cannot follow the integration drift and the repetitions in the
+    last third lose their prominence to the residual slope. The same last third, run
+    alone, counted all of its repetitions.
+    """
+
+    def test_order_follows_the_length_of_the_recording(self):
+        self.assertEqual(auto_detrend_order(8.0), 2)        # short set: as before
+        self.assertEqual(auto_detrend_order(59.0), 2)       # live counter's window
+        self.assertEqual(auto_detrend_order(60.0), 2)
+        self.assertEqual(auto_detrend_order(102.0), 3)
+        self.assertEqual(auto_detrend_order(189.0), 6)      # the set that found this
+        self.assertEqual(auto_detrend_order(3600.0), 8)     # capped
+
+    def test_pinned_order_is_honoured_and_reported(self):
+        s = make_set(machine="LEG PRESS", reps=6, rng=np.random.default_rng(1))
+        self.assertEqual(detect_reps(s.t, s.ax, s.ay, s.az, detrend_order=5).detrend_order, 5)
+        self.assertEqual(detect_reps(s.t, s.ax, s.ay, s.az).detrend_order, 2)
+
+    def test_long_set_with_tilt_drift_still_counts(self):
+        """Phone tilting slowly over the set: a baseline the order-2 fit cannot absorb."""
+        s = make_set(machine="LEG PRESS", reps=40, rng=np.random.default_rng(7))
+        drift = 0.8 * np.sin(2 * np.pi * np.asarray(s.t) / (2.2 * s.t[-1]))
+        az = np.asarray(s.az) + drift
+        self.assertGreater(s.t[-1], 120.0)                  # long enough for order >= 4
+        det = detect_reps(s.t, s.ax, s.ay, az)
+        self.assertGreaterEqual(det.detrend_order, 4)
+        self.assertEqual(det.count, s.count)
+
+
+class TestRealRecording(unittest.TestCase):
+    """The set that found the drift problem, kept as a recording rather than a story.
+
+    189 s, 52 repetitions, cadence from 1.75 s to 12.25 s, counted by hand during the set
+    (`true_times` are the taps). Quantized to 3 decimals and gzipped to keep it at 187 KB;
+    the count is unchanged by that, and `TestDriftOverLongSets` covers the mechanism
+    synthetically if this file ever has to go.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.expected = json.loads((REAL / "expected.json").read_text())
+
+    def test_counts_match_what_was_tapped_in(self):
+        for name, exp in self.expected.items():
+            with self.subTest(name):
+                t, x, y, z = load(REAL / f"{name}.csv.gz")
+                det = detect_reps(t, x, y, z)
+                self.assertEqual(det.detrend_order, exp["python_detrend_order"])
+                self.assertEqual(det.count, exp["true_reps"])
+
+    def test_order_two_still_loses_the_last_third(self):
+        """The regression itself: pin the old default and the set comes up short."""
+        for name, exp in self.expected.items():
+            with self.subTest(name):
+                t, x, y, z = load(REAL / f"{name}.csv.gz")
+                det = detect_reps(t, x, y, z, detrend_order=2)
+                self.assertEqual(det.count, exp["python_reps_order2"])
+                self.assertLess(det.count, exp["true_reps"])
+
+    def test_repetitions_land_near_the_taps(self):
+        """A right total can still be a miss plus an invention; match them in time."""
+        for name, exp in self.expected.items():
+            with self.subTest(name):
+                t, x, y, z = load(REAL / f"{name}.csv.gz")
+                found = list(detect_reps(t, x, y, z).rep_times)
+                taps = exp["true_times"]
+                # the detector marks the velocity peak, the tap lands where the lifter
+                # felt the repetition, and this set runs up to 12 s per repetition.
+                # 48 of 52 match at 2.5 s (44 at 1.5 s), so the bar leaves two to spare.
+                matched = sum(1 for tap in taps
+                              if any(abs(f - tap) < 2.5 for f in found))
+                self.assertGreaterEqual(matched, int(0.9 * len(taps)))
 
 
 class TestTempoRobustness(unittest.TestCase):
