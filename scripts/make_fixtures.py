@@ -25,8 +25,11 @@ CASES = [
     ("vertical_traction", "VERTICAL TRACTION", 1.0, 60.0, 12),
     ("lowerback_slow", "LOWER BACK", 2.0, 100.0, 8),
     ("adductor_fast", "ADDUCTOR", 0.6, 100.0, 15),
-    ("idle_phone", "LEG PRESS", 1.0, 60.0, 0),   # phone lying on the stack, no set
 ]
+# There is deliberately no synthetic idle case. A generated still recording is not
+# still: its noise reaches 0.035 m/s in velocity where a real motionless phone reaches
+# 0.004, so the idle guard counts it and the fixture tests the generator instead of the
+# guard. The real 102 s recording lives in test/real/idle_phone.csv.gz.
 
 # name -> {rep index: stroke fraction}. Partial repetitions are excluded from the
 # ground truth: lifting the stack part of the way and setting it down is not a rep.

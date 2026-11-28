@@ -82,8 +82,14 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(detect_reps(t, x, y, z).count, exp["python_reps"])
 
     def test_idle_recording_counts_nothing(self):
-        """A real phone, left untouched on a weight stack for 102 s."""
-        t, x, y, z = load(FIX / "idle_phone.csv")
+        """A real phone, left untouched on a weight stack for 102 s.
+
+        The recording is kept in `test/real`, not among the generated fixtures. A
+        synthetic still recording is not still: the generator's noise reaches 0.035 m/s
+        in velocity where a motionless phone reaches 0.004, so it reads as movement and
+        the guard counts it. Only a real one tests the guard.
+        """
+        t, x, y, z = load(REAL / "idle_phone.csv.gz")
         det = detect_reps(t, x, y, z)
         self.assertEqual(det.count, 0)
         # The guard is the velocity scale, and the margin is wide: this recording
@@ -99,7 +105,7 @@ class TestFixtures(unittest.TestCase):
         recording scores higher than a genuine set on a weight stack did. Written
         down because the measure looks reasonable and reads plausibly in code.
         """
-        t, x, y, z = load(FIX / "idle_phone.csv")
+        t, x, y, z = load(REAL / "idle_phone.csv.gz")
         self.assertGreater(detect_reps(t, x, y, z).snr, 0.5)
 
 
