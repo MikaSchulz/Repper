@@ -33,6 +33,38 @@ final class RepSession: ObservableObject {
     /// repetition begins. The two together bracket every repetition.
     @Published private(set) var manualBottoms: [Double] = []
 
+    /// A tap on the taptic engine per counted repetition, so the count is readable
+    /// without looking at a phone that is lying on a weight stack.
+    @Published var vibrateOnRep: Bool {
+        didSet {
+            UserDefaults.standard.set(vibrateOnRep, forKey: Self.vibrateKey)
+            feedback.vibrate = vibrateOnRep
+        }
+    }
+
+    /// The count spoken aloud. Off by default: useful alone in a gym, less so otherwise.
+    @Published var speakCount: Bool {
+        didSet {
+            UserDefaults.standard.set(speakCount, forKey: Self.speakKey)
+            feedback.speak = speakCount
+            if speakCount { feedback.prepare() } else { feedback.release() }
+        }
+    }
+
+    /// Measurement mode shows the two tap zones and stamps the series label; training
+    /// mode is the plain counter. Sets are archived either way -- the history exists so a
+    /// mis-tap on Reset costs nothing, and that is true in both modes.
+    @Published var isMeasuring: Bool {
+        didSet { UserDefaults.standard.set(isMeasuring, forKey: Self.measureKey) }
+    }
+
+    /// What this measurement series is: how the phone is held or placed, which machine,
+    /// which tempo. Stamped onto every set recorded while it is set, so a run of twenty
+    /// sets does not have to be labelled twenty times. Survives a restart.
+    @Published var seriesLabel: String {
+        didSet { UserDefaults.standard.set(seriesLabel, forKey: Self.labelKey) }
+    }
+
     /// Seconds between tapping Start and the first sample, like a camera self-timer:
     /// time to put the phone on the stack and get into position.
     @Published var startDelay: Int {
@@ -42,19 +74,49 @@ final class RepSession: ObservableObject {
     let store = SetStore()
 
     private static let delayKey = "startDelaySeconds"
+    private static let labelKey = "seriesLabel"
+    private static let measureKey = "isMeasuring"
+    private static let vibrateKey = "vibrateOnRep"
+    private static let speakKey = "speakCount"
 
     private let motion = CMMotionManager()
     private let counter = RepCounter()
+
+    /// Sensor delivery runs off the main thread. At 100 Hz on the main queue every
+    /// sample competes with SwiftUI redrawing the live plot, and a delayed callback
+    /// carries a delayed timestamp -- the very error source the published study names
+    /// for its own recordings. Samples land in `inbox` on the sensor queue and are
+    /// drained on the main actor by the 0.25 s timer, in order.
+    private let sensorQueue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "repper.accelerometer"
+        q.maxConcurrentOperationCount = 1          // keep samples in order
+        q.qualityOfService = .userInitiated
+        return q
+    }()
+    private let inboxLock = NSLock()
+    private nonisolated(unsafe) var inbox: [MotionSample] = []
     private var recorded: [MotionSample] = []                  // full resolution, for export
-    private var t0: Double?
+    /// Timestamp of the first sample of this recording. Written on the sensor queue,
+    /// cleared on the main actor, so every access goes through `inboxLock`.
+    private nonisolated(unsafe) var t0Raw: Double?
     private var timer: Timer?
     private var demoTask: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
     private var archived = true                                // current data already stored?
     private let link = PhoneLink()
+    private let feedback = Feedback()
+    private var announced = 0              // repetitions already signalled
 
     init() {
         startDelay = UserDefaults.standard.integer(forKey: Self.delayKey)
+        seriesLabel = UserDefaults.standard.string(forKey: Self.labelKey) ?? ""
+        isMeasuring = UserDefaults.standard.bool(forKey: Self.measureKey)
+        // Absent means first launch, where the tap should be on.
+        vibrateOnRep = UserDefaults.standard.object(forKey: Self.vibrateKey) as? Bool ?? true
+        speakCount = UserDefaults.standard.bool(forKey: Self.speakKey)
+        feedback.vibrate = vibrateOnRep
+        feedback.speak = speakCount
         link.onCommand = { [weak self] cmd in
             guard let self else { return }
             switch cmd {
@@ -93,9 +155,6 @@ final class RepSession: ObservableObject {
         store.importFile(at: url, record: record)
         message = "Aufnahme von der Uhr empfangen: \(record.machine ?? "—")"
     }
-
-    var hasRecording: Bool { !recorded.isEmpty }
-
 
     /// Re-checks the watch link. The counterpart app may have launched after this one.
     func refreshWatchLink() {
@@ -189,14 +248,16 @@ final class RepSession: ObservableObject {
         #if canImport(UIKit)
         UIApplication.shared.isIdleTimerDisabled = true       // display must stay on
         #endif
+        announced = 0
+        feedback.prepare()
 
         // Raw accelerometer, NOT deviceMotion.userAcceleration: the counter needs the
         // gravity component. |a| - g is the signed acceleration along the stack axis,
         // which is what makes the phone's orientation on the stack irrelevant.
         motion.accelerometerUpdateInterval = 1.0 / 100.0
-        motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+        motion.startAccelerometerUpdates(to: sensorQueue) { [weak self] data, _ in
             guard let self, let d = data else { return }
-            MainActor.assumeIsolated { self.ingest(d) }        // delivered on the main queue
+            self.buffer(d)
         }
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
@@ -216,6 +277,7 @@ final class RepSession: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = false
         #endif
         refresh()
+        feedback.release()
         archiveIfNeeded()
     }
 
@@ -226,7 +288,7 @@ final class RepSession: ObservableObject {
         recorded.removeAll()
         manualMarks.removeAll()
         manualBottoms.removeAll()
-        t0 = nil
+        clearInbox()
         count = 0
         sampleCount = 0
         duration = 0
@@ -244,22 +306,42 @@ final class RepSession: ObservableObject {
     private func clearCounters() {
         counter.reset()
         recorded.removeAll()
-        t0 = nil
+        clearInbox()
         count = 0
+        announced = 0
+    }
+
+    private func clearInbox() {
+        inboxLock.lock()
+        inbox.removeAll(keepingCapacity: true)
+        t0Raw = nil
+        inboxLock.unlock()
     }
 
     // MARK: - Recording
 
     /// One accelerometer sample: G units incl. gravity -> m/s^2, timestamps relative
-    /// to the first sample of this recording.
-    private func ingest(_ d: CMAccelerometerData) {
+    /// to the first sample of this recording. Runs on the sensor queue, so it only
+    /// parks the sample; nothing here touches published state.
+    private nonisolated func buffer(_ d: CMAccelerometerData) {
         let g = Signal.gravity
-        if t0 == nil { t0 = d.timestamp }
-        let sample = MotionSample(t: d.timestamp - (t0 ?? d.timestamp),
+        inboxLock.lock()
+        if t0Raw == nil { t0Raw = d.timestamp }
+        let origin = t0Raw ?? d.timestamp
+        inbox.append(MotionSample(t: d.timestamp - origin,
                                   x: d.acceleration.x * g,
                                   y: d.acceleration.y * g,
-                                  z: d.acceleration.z * g)
-        push(sample)
+                                  z: d.acceleration.z * g))
+        inboxLock.unlock()
+    }
+
+    /// Hands everything the sensor queue parked since the last pass to the counter.
+    private func drainInbox() {
+        inboxLock.lock()
+        let batch = inbox
+        inbox.removeAll(keepingCapacity: true)
+        inboxLock.unlock()
+        for s in batch { push(s) }
     }
 
     private func push(_ sample: MotionSample) {
@@ -268,8 +350,18 @@ final class RepSession: ObservableObject {
     }
 
     private func refresh() {
+        drainInbox()
         let analysis = isRunning || demoTask != nil ? counter.update() : counter.last
         count = counter.count
+        if count > announced {
+            // One signal per repetition, even when a pass confirms several at once.
+            while announced < count {
+                announced += 1
+                feedback.counted(announced)
+            }
+        } else if count < announced {
+            announced = count          // a reset or a withdrawn repetition
+        }
         sampleCount = recorded.count
         duration = recorded.last?.t ?? 0
 
@@ -326,10 +418,11 @@ final class RepSession: ObservableObject {
             medianCon: medianCon,
             medianEcc: medianEcc,
             trueReps: manualMarks.isEmpty ? nil : manualMarks.count,
-            note: nil,
+            note: (isMeasuring && !seriesLabel.isEmpty) ? seriesLabel : nil,
             rawFile: name,
             manualMarks: manualMarks.map { ($0 * 1000).rounded() / 1000 },
-            manualBottoms: manualBottoms.map { ($0 * 1000).rounded() / 1000 }
+            manualBottoms: manualBottoms.map { ($0 * 1000).rounded() / 1000 },
+            purpose: isMeasuring ? "measurement" : "training"
         )
         store.add(record, samples: recorded)
         message = "Satz gespeichert: \(record.count) Wdh."
@@ -359,25 +452,6 @@ final class RepSession: ObservableObject {
             self.refresh()
             self.archiveIfNeeded()
             self.message = "Demo: Hochnehmen + 10 volle + 2 halbe — erwartet: 10"
-        }
-    }
-
-    // MARK: - Export of the set currently in memory
-
-    func exportCSV() -> URL? {
-        guard !recorded.isEmpty else { return nil }
-        var text = "t,x,y,z\n"
-        for s in recorded {
-            text += String(format: "%.5f,%.5f,%.5f,%.5f\n", s.t, s.x, s.y, s.z)
-        }
-        let name = String(format: "repper_%.0fs_%dreps.csv", duration, count)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            message = "Export fehlgeschlagen: \(error.localizedDescription)"
-            return nil
         }
     }
 }

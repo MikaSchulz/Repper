@@ -2,15 +2,21 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var session = RepSession()
-    @State private var exportURL: URL?
     @State private var showHistory = false
+    @State private var showSettings = false
+    @State private var showLabelEditor = false
+    @State private var labelDraft = ""
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 10) {
-            // The upper half marks the top of a repetition, the lower half the bottom
-            // where the load is lowest and the next one starts. Two taps per repetition
-            // bracket it, which is what makes the phase durations checkable at all.
+            modePicker
+
+            // Measurement mode only: the upper zone marks the top of a repetition, the
+            // lower one the bottom where the load is lowest and the next begins. Two taps
+            // bracket a repetition, which is what makes the count checkable at all.
+            // Training mode drops both -- with the phone on the stack they cannot be
+            // reached anyway, and the plot gets the room.
             VStack(spacing: 0) {
                 VStack(spacing: 10) {
                     counter
@@ -19,21 +25,22 @@ struct ContentView: View {
                                  manualBottoms: session.manualBottomIndices)
                         .frame(maxHeight: .infinity)
                         .overlay(alignment: .topTrailing) { markBadge }
-                        .overlay(alignment: .bottom) { zoneHint }
+                        .overlay(alignment: .bottom) {
+                            if session.isMeasuring { zoneHint }
+                        }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { session.mark(.top) }
+                .onTapGesture { if session.isMeasuring { session.mark(.top) } }
 
-                Color.clear
-                    .frame(height: 74)
-                    .contentShape(Rectangle())
-                    .onTapGesture { session.mark(.bottom) }
-                    .overlay {
-                        Text("unten tippen")
-                            .font(.caption2)
-                            .foregroundStyle(session.isRunning ? Color.orange.opacity(0.7)
-                                                              : Color.secondary.opacity(0.4))
-                    }
+                if session.isMeasuring {
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color.orange.opacity(session.isRunning ? 0.20 : 0.07))
+                        .frame(height: 190)
+                        .overlay { zoneLabel("UNTEN", "arrow.down.to.line", .orange) }
+                        .contentShape(Rectangle())
+                        .onTapGesture { session.mark(.bottom) }
+                        .padding(.top, 6)
+                }
             }
 
             if let message = session.message {
@@ -44,6 +51,7 @@ struct ContentView: View {
                     .lineLimit(2)
             }
             stats
+            if session.isMeasuring { seriesStrip }
             secondaryControls
             startButton
         }
@@ -52,6 +60,16 @@ struct ContentView: View {
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showHistory) { HistoryView(store: session.store) }
+        .sheet(isPresented: $showSettings) { SettingsView(session: session) }
+        .alert("Messreihe", isPresented: $showLabelEditor) {
+            TextField("z. B. Handy flach auf Stack, langsam", text: $labelDraft)
+            Button("Sichern") { session.seriesLabel = labelDraft }
+            Button("Leeren", role: .destructive) { session.seriesLabel = "" }
+            Button("Abbrechen", role: .cancel) { }
+        } message: {
+            Text("Wird auf jeden Satz gestempelt, bis du sie änderst. "
+                 + "Beschreib, wie das Handy liegt und wie du dich bewegst.")
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { session.refreshWatchLink() }
         }
@@ -79,14 +97,20 @@ struct ContentView: View {
         }
     }
 
-    /// Marks the boundary between the two tap zones while a set is running.
-    @ViewBuilder
+    /// Names the upper tap zone. The boundary between the two has to be readable at a
+    /// glance mid-set, without looking properly.
     private var zoneHint: some View {
-        if session.isRunning {
-            Rectangle()
-                .fill(Color.orange.opacity(0.25))
-                .frame(height: 1)
+        zoneLabel("OBEN", "arrow.up.to.line", .blue)
+            .padding(.bottom, 6)
+    }
+
+    private func zoneLabel(_ title: String, _ symbol: String, _ tint: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+            Text(title).tracking(3)
         }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(session.isRunning ? tint : Color.secondary.opacity(0.45))
     }
 
     /// Shows how many taps went in, and takes the last one back after a mis-tap.
@@ -132,8 +156,6 @@ struct ContentView: View {
                      ? String(format: "%.0f Hz", session.measuredRate) : "—", "Rate")
             statItem(String(format: "%.0f s", session.duration), "Dauer")
             statItem(phaseText, "con / ecc")
-            statItem(session.watchStatus.contains("erreichbar")
-                     && !session.watchStatus.contains("nicht erreichbar") ? "ja" : "nein", "Watch")
         }
         .font(.caption2)
     }
@@ -159,15 +181,47 @@ struct ContentView: View {
                 session.startDelay = nextDelay(after: session.startDelay)
             }
             smallButton("Verlauf", "\(session.store.records.count)") { showHistory = true }
-            smallButton("Demo", nil) { session.runDemo() }
-            smallButton("Reset", nil) { session.reset(); exportURL = nil }
-            if let url = exportURL {
-                ShareLink(item: url) { controlLabel("Teilen", nil) }
-            } else {
-                smallButton("Export", nil) { exportURL = session.exportCSV() }
-                    .disabled(!session.hasRecording)
-            }
+            smallButton("Reset", nil) { session.reset() }
+            smallButton("Mehr", nil) { showSettings = true }
         }
+    }
+
+    /// Training counts and nothing else. Measurement adds the tap zones and the series
+    /// label, and marks the set as reference data in the history.
+    private var modePicker: some View {
+        Picker("Modus", selection: $session.isMeasuring) {
+            Text("Training").tag(false)
+            Text("Messung").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .disabled(session.isRunning || session.countdown != nil)
+    }
+
+    /// What gets stamped onto the next recorded set. Sits above the Start button so it
+    /// is read right before a set, which is the moment a stale label would do damage.
+    private var seriesStrip: some View {
+        Button {
+            labelDraft = session.seriesLabel
+            showLabelEditor = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: session.seriesLabel.isEmpty
+                      ? "tag" : "tag.fill")
+                    .font(.caption2)
+                Text(session.seriesLabel.isEmpty ? "Messreihe benennen" : session.seriesLabel)
+                    .font(.caption)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "pencil").font(.caption2)
+            }
+            .foregroundStyle(session.seriesLabel.isEmpty ? Color.secondary : Color.orange)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(Color.white.opacity(0.07))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
     }
 
     private func nextDelay(after value: Int) -> Int {
