@@ -21,7 +21,7 @@ struct ContentView: View {
                     portraitLayout
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.bottom, 6)
         }
         .background(Color.black.ignoresSafeArea())
@@ -58,7 +58,9 @@ struct ContentView: View {
     // MARK: - Layouts
 
     private var portraitLayout: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
+            topBar
+
             // Only in developer mode. Measurement mode is for marking repetitions by
             // hand to check the counter; a switch nobody can interpret is one that gets
             // hit by accident mid-set.
@@ -83,14 +85,14 @@ struct ContentView: View {
             }
             statsRow(compact: false)
             seriesStrip
-            secondaryControls
-            startButton
+            startRow(height: 84, titleSize: 30)
         }
     }
 
     private var landscapeLayout: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 8) {
+                topBar
                 if session.devMode { modePicker }
                 counterView(size: 62)
                 statsRow(compact: true)
@@ -98,8 +100,7 @@ struct ContentView: View {
                 // measurement -- and landscape was still hiding it in training.
                 seriesStrip
                 Spacer(minLength: 0)
-                secondaryControlsStacked
-                startButton(titleSize: 26, padding: 18)
+                startRow(height: 60, titleSize: 24)
             }
             .frame(width: 208)
 
@@ -196,24 +197,26 @@ struct ContentView: View {
             || !session.manualBottoms.isEmpty {
             HStack(spacing: 6) {
                 if !session.manualMarks.isEmpty || !session.manualBottoms.isEmpty {
+                    // A mis-tap is taken back mid-set, between two repetitions: the
+                    // button gets a full touch target, not the 24 points it had.
                     Button {
                         session.undoMark()
                     } label: {
                         Image(systemName: "arrow.uturn.backward")
-                            .font(.caption)
-                            .padding(6)
-                            .background(Color.white.opacity(0.12))
-                            .clipShape(Circle())
+                            .font(.body.weight(.semibold))
+                            .frame(width: Style.button, height: Style.button)
+                            .background(Color.white.opacity(0.14), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                 }
                 Text("\(session.manualMarks.count) top")
-                    .font(.caption2).monospacedDigit()
+                    .font(.caption).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.blue.opacity(0.25))
                     .clipShape(Capsule())
                 Text("\(session.manualBottoms.count) bottom")
-                    .font(.caption2).monospacedDigit()
+                    .font(.caption).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.orange.opacity(0.25))
                     .clipShape(Capsule())
@@ -290,31 +293,76 @@ struct ContentView: View {
 
     // MARK: - Controls
 
-    private var secondaryControls: some View {
-        HStack(spacing: 6) { timerButton; historyButton; resetButton; moreButton }
+    /// History on the left, Reset and Settings on the right: what a set does not need
+    /// while it runs goes to the top corners, where every iOS screen keeps it. These were
+    /// a row of four over Start, in 11-point type and in two heights, because two of
+    /// them carried a second line and two did not.
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            Button { showHistory = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "list.bullet")
+                    if !session.store.records.isEmpty {
+                        Text(verbatim: "\(session.store.records.count)").monospacedDigit()
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(minWidth: Style.button, minHeight: Style.button)
+                .background(Style.fill, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .accessibilityLabel(Text("History"))
+            Spacer()
+            iconButton("arrow.counterclockwise", "Reset") { session.reset() }
+            iconButton("gearshape", "Settings") { showSettings = true }
+        }
+        .font(.body.weight(.semibold))
+        .buttonStyle(.plain)
     }
 
-    /// Two rows in the narrow landscape column: four across 200 points leaves 46 each,
-    /// which is not enough for a word and a number under it.
-    private var secondaryControlsStacked: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 6) { timerButton; historyButton }
-            HStack(spacing: 6) { resetButton; moreButton }
+    private func iconButton(_ symbol: String, _ title: LocalizedStringKey,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: Style.button, height: Style.button)
+                .background(Style.fill, in: Circle())
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(Text(title))
+    }
+
+    /// The timer sits beside Start, at Start's height: it is set in the moment before a
+    /// set, with the same hand, and as a small chip four controls away it was the one
+    /// that was hardest to hit. Orange while armed, like the countdown it starts.
+    private func startRow(height: CGFloat, titleSize: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            timerButton(height: height)
+            startButton(titleSize: titleSize, height: height)
         }
     }
 
-    private var timerButton: some View {
-        smallButton("Timer", session.startDelay == 0
-                    ? String(localized: "off", comment: "Start timer: no delay")
-                    : "\(session.startDelay)s") {
+    private func timerButton(height: CGFloat) -> some View {
+        let armed = session.startDelay > 0
+        return Button {
             session.startDelay = nextDelay(after: session.startDelay)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: "timer").font(.title2)
+                Text(armed ? "\(session.startDelay) s"
+                           : String(localized: "off", comment: "Start timer: no delay"))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(armed ? Color.orange : Color.primary)
+            .frame(width: height * 1.1, height: height)
+            .background(armed ? Color.orange.opacity(0.18) : Style.fill,
+                        in: RoundedRectangle(cornerRadius: Style.radius))
+            .contentShape(RoundedRectangle(cornerRadius: Style.radius))
         }
+        .buttonStyle(.plain)
+        .disabled(session.isRunning || session.countdown != nil)
+        .accessibilityLabel(Text("Timer"))
     }
-    private var historyButton: some View {
-        smallButton("History", "\(session.store.records.count)") { showHistory = true }
-    }
-    private var resetButton: some View { smallButton("Reset", nil) { session.reset() } }
-    private var moreButton: some View { smallButton("More", nil) { showSettings = true } }
 
     /// Training counts and nothing else. Measurement adds the tap zones and marks the
     /// set as reference data in the history. Both modes carry a label.
@@ -341,22 +389,20 @@ struct ContentView: View {
             HStack(spacing: 6) {
                 Image(systemName: session.activeLabel.isEmpty
                       ? "tag" : "tag.fill")
-                    .font(.caption2)
                 Text(session.activeLabel.isEmpty
                      ? (session.isMeasuring ? String(localized: "Name the test series")
                                             : String(localized: "Name the exercise"))
                      : session.activeLabel)
-                    .font(.caption)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "pencil").font(.caption2)
+                Image(systemName: "pencil")
             }
+            .font(.subheadline)
             .foregroundStyle(session.activeLabel.isEmpty ? Color.secondary : Color.orange)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity)
-            .background(Color.white.opacity(0.07))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: Style.button)
+            .background(Style.fill, in: RoundedRectangle(cornerRadius: Style.radius))
+            .contentShape(RoundedRectangle(cornerRadius: Style.radius))
         }
         .buttonStyle(.plain)
     }
@@ -367,26 +413,9 @@ struct ContentView: View {
         return steps[(i + 1) % steps.count]
     }
 
-    private func smallButton(_ title: LocalizedStringKey, _ detail: String?,
-                             action: @escaping () -> Void) -> some View {
-        Button(action: action) { controlLabel(title, detail) }.buttonStyle(.plain)
-    }
-
-    private func controlLabel(_ title: LocalizedStringKey, _ detail: String?) -> some View {
-        VStack(spacing: 1) {
-            Text(title).font(.caption2)
-            if let detail { Text(detail).font(.caption2).foregroundStyle(.secondary) }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(Color.white.opacity(0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    /// The one control that has to be hit while lying on a bench: full width, thumb-sized.
-    private var startButton: some View { startButton(titleSize: 30, padding: 26) }
-
-    private func startButton(titleSize: CGFloat, padding: CGFloat) -> some View {
+    /// The one control that has to be hit while lying on a bench: the widest on the
+    /// screen, thumb-sized.
+    private func startButton(titleSize: CGFloat, height: CGFloat) -> some View {
         Button {
             if session.isRunning || session.countdown != nil {
                 session.stop()
@@ -396,27 +425,35 @@ struct ContentView: View {
         } label: {
             Text(startTitle)
                 .font(.system(size: titleSize, weight: .bold, design: .rounded))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, padding)
-                .background(startColor)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(startColor, in: RoundedRectangle(cornerRadius: Style.radius))
                 .foregroundStyle(session.isRunning || session.countdown != nil
                                  ? Color.white : Color.black)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .contentShape(RoundedRectangle(cornerRadius: Style.radius))
         }
         .buttonStyle(.plain)
     }
 
+    /// No delay in the title any more: the timer beside it shows it.
     private var startTitle: String {
         if session.countdown != nil { return String(localized: "Cancel") }
         if session.isRunning { return String(localized: "Stop") }
-        return session.startDelay > 0 ? String(localized: "Start · \(session.startDelay)s")
-                                      : String(localized: "Start")
+        return String(localized: "Start")
     }
 
     private var startColor: Color {
         if session.countdown != nil { return .orange }
         return session.isRunning ? Color.red.opacity(0.85) : .green
     }
+}
+
+/// One look for every control on the main screen. Each used to pick its own fill, its
+/// own corners and its own size, and side by side that showed.
+private enum Style {
+    static let fill = Color.white.opacity(0.08)
+    static let radius: CGFloat = 14
+    /// The smallest a control gets: Apple's minimum touch target.
+    static let button: CGFloat = 44
 }
 
 /// Live velocity trace of the selected algorithm, with the repetitions it counted marked.
