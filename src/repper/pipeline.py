@@ -121,7 +121,7 @@ def auto_detrend_order(duration_s: float, per_order_s: float = 30.0,
     """Polynomial order for a recording of this length: one degree per 30 s, min 2.
 
     The order-2 default comes from the live counter, which never looks at more than a
-    60 s trailing window (`windowS` in `web/pipeline.js` and `ios/Shared/RepCounter.swift`).
+    60 s trailing window (`windowS` in `ios/Shared/RepCounter.swift`).
     A parabola follows the integration drift over that span. Offline, a whole set goes
     in at once, and over three minutes the same parabola cannot: the repetitions ride on
     the residual slope, neighbouring peaks merge into one monotone ramp and lose their

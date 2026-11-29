@@ -1,7 +1,7 @@
 import Foundation
 
 /// Signal-processing building blocks for the velocity-domain repetition detector.
-/// Direct port of `src/repper/pipeline.py` / `web/pipeline.js` — the three stay in sync,
+/// Direct port of `src/repper/pipeline.py` — the two stay in sync,
 /// and `ios/Tests/run_parity.swift` checks this one against the shared fixtures.
 enum Signal {
 

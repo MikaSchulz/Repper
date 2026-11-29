@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tuning constants. Identical to `web/pipeline.js` DEFAULTS.
+/// Tuning constants. Identical to the defaults in `src/repper/pipeline.py`.
 struct RepConfig: Equatable {
     var fs = 100.0              // resampling grid [Hz]
     var windowS = 60.0          // trailing analysis window [s]; must span several reps

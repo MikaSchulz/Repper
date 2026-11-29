@@ -3,13 +3,11 @@
 Counting gym repetitions from a smartphone accelerometer lying on a machine's weight
 stack. Velocity domain, after Viecelli et al. 2020 (`10.1371/journal.pone.0235156`).
 
-What is here: the pipeline in Python, the same pipeline ported to JavaScript for a
-browser counter and to Swift for the app, a generator for synthetic sets with ground
-truth, 38 real recordings with hand-tapped ground truth, tests for all three
-implementations, and an iPhone app with a watch companion.
+What is here: the pipeline in Python, the same pipeline ported to Swift for the app, a
+generator for synthetic sets with ground truth, 38 real recordings with hand-tapped
+ground truth, tests for both implementations, and an iPhone app with a watch companion.
 
-Dependencies: Python 3.10+ with numpy. Node, for the JavaScript test only. Xcode, for
-the app. Nothing else.
+Dependencies: Python 3.10+ with numpy. Xcode, for the app. Nothing else.
 
 ## What this branch holds
 
@@ -130,7 +128,7 @@ cadences drawn from the reference distributions:
 | fast (~1 s/rep) | 1.0000 | 1.0000 | 1.0000 | 0.00 % | +0.000 s | ±0.01 s |
 | slow (~8 s/rep) | 1.0000 | 1.0000 | 1.0000 | 0.00 % | +0.007 s | ±0.42 s |
 
-At 60 Hz, which is what a browser gives instead of Core Motion, self-paced and fast stay
+At 60 Hz, half the rate Core Motion gives, self-paced and fast stay
 at F = 1.0000 and slow falls to F = 0.9944 — 0.56 % error, 1 false positive and 4 misses
 out of 450. So the native app's 100 Hz is not irrelevant, but 60 Hz is still inside the
 error of a video reference.
@@ -171,10 +169,9 @@ real recordings in `test/real` are checked either way:
 python3 scripts/make_fixtures.py && python3 -m pytest test -q
 ```
 
-The two ports against the same fixtures and the same pins:
+The app's counter against the same fixtures:
 
 ```bash
-node test/js_parity.mjs
 swiftc -O ios/Shared/Signal.swift ios/Shared/RepCounter.swift \
        ios/Tests/run_parity.swift -o /tmp/repper-parity && /tmp/repper-parity
 ```
@@ -191,17 +188,6 @@ Score a recording offline:
 PYTHONPATH=src python3 -m repper.cli samples/real/set_20261126T164029.csv --verbose
 ```
 
-Web prototype on a phone. HTTPS is mandatory; a self-signed certificate is made on
-first run:
-
-```bash
-python3 scripts/serve.py
-```
-
-Open the `https://<LAN-IP>:8443` it prints, accept the certificate warning, press
-**Start**, allow motion access. The counter runs live, with the raw and velocity signals
-below it. **Export CSV** writes the raw recording.
-
 ---
 
 ## Layout
@@ -212,16 +198,14 @@ src/repper/synth.py      synthetic sets with ground truth
 src/repper/wrist.py      a separate detector for wrist recordings
 src/repper/io.py         load CSV/JSON recordings, including .gz
 src/repper/cli.py        PYTHONPATH=src python3 -m repper.cli <file>
-web/pipeline.js          JavaScript port + RepCounter (streaming)
-web/index.html           live counter, plots, CSV export
 scripts/                 fetch_reference, reference_stats, validate_synthetic,
                          make_fixtures, evaluate_exports, analyze_wrist,
-                         render_icon, render_counts, serve
+                         render_icon, render_counts
 test/fixtures/           synthetic, generated, not in version control
 test/real/               real recordings with hand counts, gzipped: the 189 s set
                          that found the length dependence, and the 102 s still
                          recording that the idle guard is tested against
-test/streaming_pins.json what both ports must count on each fixture
+test/streaming_pins.json what the app's streaming counter must count
 samples/real/            38 recordings with hand-tapped ground truth, and what
                          each one broke
 ```
@@ -242,7 +226,7 @@ it. Setup: [ios/SETUP.md](ios/SETUP.md).
 ios/Shared/        Signal, RepCounter, demo signal, watch link -- both targets
 ios/Repper/        iPhone app (SwiftUI, Core Motion, CSV export)
 ios/RepperWatch/   watch app (mirror mode and counting on its own)
-ios/Tests/         parity against the same fixtures as Python and JavaScript
+ios/Tests/         the app's counter against the same fixtures as Python
 ```
 
 **Training** counts live. **Measurement** records: the set can be named, and while
@@ -306,13 +290,13 @@ of twenty.
    sets. The windowed counter the app actually runs does better, and the gap is not
    pinned anywhere.
 
-4. **One parity fixture fails.** On `setup_and_fade` the JavaScript port counts 12 and
-   the Swift port counts 13. Both are wrong against the truth of 10, which is expected —
-   that fixture is built from partial repetitions and `TestKnownLimits` records what the
-   detector does with them — but the two ports have to agree with each other, and they
-   do not. The disagreement was invisible for three commits because both harnesses
-   compared against a key that `make_fixtures.py` had stopped writing. Left red on
-   purpose.
+4. **There is no second implementation any more.** The JavaScript port was removed
+   along with the browser prototype. It was the thing that caught a real porting bug
+   once — a median taking the upper middle on one side and averaging on the other — and
+   it had just caught a second disagreement: on `setup_and_fade` it counted 12 where the
+   Swift counter counts 13. Which of the two was right is now unanswerable, and nothing
+   cross-checks the Swift port except the offline Python run, which legitimately differs
+   from it. The pins in test/streaming_pins.json now only guard against regression.
 
 5. **Phase bounds**, the +0.25 s concentric bias.
 
