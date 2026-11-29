@@ -22,7 +22,3 @@ test/fixtures/
 
 # Recordings pulled off a phone, kept until they are scored and committed
 samples/incoming/
-
-# Left over from the browser prototype's HTTPS server, which is gone. Holds a
-# self-signed certificate and its private key; safe to delete.
-.certs/
