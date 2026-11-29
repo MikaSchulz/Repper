@@ -1,181 +1,139 @@
-# App aufs iPhone bringen
+# Getting the app onto an iPhone
 
-Sechs Schritte. Alles außer Schritt 1 dauert Minuten.
+## 1. Xcode
 
-## 1. Xcode installieren
+Install Xcode from the App Store, open it once and accept the licence; it fetches the
+rest of its components on that first start. The project builds with Xcode 26.5.
 
-App Store → "Xcode" → laden. ~10 GB, das dauert. Danach einmal öffnen und die
-Lizenz bestätigen, Xcode lädt dann noch Komponenten nach.
-
-## 2. Projekt öffnen
+## 2. Signing
 
 ```bash
-open /Users/mikaschulz/Documents/Code/Repper/ios/Repper.xcodeproj
+open ios/Repper.xcodeproj
 ```
 
-## 3. Signierung einstellen
+Select **Repper** at the top of the navigator, then **Signing & Capabilities**.
 
-Links im Navigator auf **Repper** (blaues Symbol ganz oben) → Reiter
-**Signing & Capabilities**.
+- **Team**: "Add an Account…", sign in with an Apple ID, pick it as the team. A free
+  account is enough.
+- **Bundle Identifier**: `com.mikaschulz.repper`. If Xcode cannot register it, append
+  something, e.g. `com.mikaschulz.repper2`.
 
-- **Team**: "Add an Account…" → mit deiner Apple-ID anmelden → danach dein Name als
-  Team auswählen. Kostenloser Account reicht.
-- **Bundle Identifier**: steht auf `com.mikaschulz.repper`. Falls Xcode meckert
-  ("failed to register bundle identifier"), etwas dranhängen, z. B.
-  `com.mikaschulz.repper2`.
+## 3. The phone
 
-## 4. iPhone anstöpseln und starten
+Connect it by cable and confirm "Trust This Computer". Developer Mode has to be on:
+**Settings → Privacy & Security → Developer Mode**, which restarts the phone.
 
-iPhone per Kabel an den Mac, am iPhone "Diesem Computer vertrauen" bestätigen.
-Oben in Xcode neben dem Projektnamen das iPhone als Ziel wählen, dann **⌘R**.
+## 4. Build and install
 
-## 5. Entwickler-App vertrauen
+In Xcode: pick the iPhone as the run destination and press **⌘R**. Or from the
+repository root, which is how it is usually done here:
 
-Beim ersten Mal startet die App nicht und iOS zeigt "Nicht vertrauter Entwickler".
-Am iPhone: **Einstellungen → Allgemein → VPN & Geräteverwaltung → deine Apple-ID →
-Vertrauen**. Dann in Xcode nochmal ⌘R.
+```bash
+xcodebuild -project ios/Repper.xcodeproj -scheme Repper -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dd -allowProvisioningUpdates build
+```
 
-## 6. Watch-App
+```bash
+xcrun devicectl list devices
+```
 
-Die Watch-App steckt im selben Projekt und wird beim Ausführen automatisch mit auf die
-gekoppelte Uhr geladen. Falls sie dort nicht auftaucht: iPhone-App auf der Uhr in der
-Watch-App des iPhones unter "Verfügbare Apps" installieren.
+```bash
+xcrun devicectl device install app --device <identifier from the list> build/dd/Build/Products/Release-iphoneos/Repper.app
+```
 
-Beim ersten Start fragt sie nach Health-Zugriff. Grund: nur mit einer laufenden
-Workout-Sitzung lässt watchOS die App weiterzählen, wenn der Arm unten ist. Ohne diese
-Freigabe funktioniert nur der Spiegel-Modus.
+Release, not Debug: a Debug build carries debug dylibs that the watch refuses to
+install.
 
-Drei Modi, durchschaltbar mit dem Knopf in der Mitte:
+## 5. Trust the developer
 
-- **Handy zählt** — iPhone liegt auf dem Block, die Uhr zeigt den Zähler und tickt bei
-  jeder Wiederholung. Start, Stop und Reset wirken in beide Richtungen.
-- **Uhr auf Block** — Uhr abschnallen, auf den Block legen, sie zählt allein.
-- **Aufnahme** — zählt nichts, schreibt nur mit: Beschleunigung *und Lage* der Uhr mit
-  100 Hz. Nach dem Stop fragt die Uhr nach der tatsächlichen Wiederholungszahl und der
-  Maschine, dann geht die Datei ans iPhone und landet dort im Verlauf. Von da per AirDrop
-  auf den Rechner und rein in `scripts/analyze_wrist.py`.
+The first launch fails with "Untrusted Developer". On the phone: **Settings → General →
+VPN & Device Management → your Apple ID → Trust**.
 
-  Die Aufnahme bleibt auf der Uhr gespeichert, bis das iPhone sie bestätigt hat — ein Satz
-  mit dem Handy im Spind geht nicht verloren, die Übertragung wird beim nächsten Öffnen
-  der App nachgeholt. Unter dem Zähler steht, wie viele Aufnahmen noch offen sind.
+## Seven days
 
-Unter dem Zähler steht der Verbindungszustand (`aktiv · gekoppelt · App auf Uhr ·
-erreichbar`). Steht dort etwas anderes, sagt die Zeile direkt, woran es hängt.
-
-## 7. Nutzen
-
-App öffnen → **Start** → Handy auf den Gewichtsblock legen (obenauf, mittig, nicht
-zwischen die Platten) → Satz machen. Der Zähler läuft live mit.
-
-Die Lage des Handys ist egal — der Algorithmus rechnet mit dem Betrag des
-Beschleunigungsvektors.
+With a free account the provisioning profile expires after seven days and the app stops
+launching. Install it again the same way; the stored sets survive.
 
 ---
 
-## Gut zu wissen
+## The Apple Watch
 
-**Sieben Tage.** Ohne bezahlten Developer-Account (99 €/Jahr) läuft das Zertifikat
-nach 7 Tagen ab, die App startet dann nicht mehr. Fix: iPhone anstöpseln, ⌘R. Dauert
-20 Sekunden, Daten bleiben erhalten.
+The watch app is part of the same project and builds with it. It cannot be installed
+from an Intel Mac onto a watch running watchOS 27: Xcode 27 runs on Apple silicon only,
+and no Xcode that runs on Intel carries the developer disk image for watchOS 27. From an
+Apple-silicon Mac with a current Xcode it goes onto the paired watch along with the phone
+app.
 
-**Mittippen, zwei Zonen.** Während der Satz läuft, ist der Bildschirm in zwei Tippflächen
-geteilt:
+On first launch it asks for Health access. Only a running workout session lets watchOS
+keep the app counting with the wrist down; without it only the mirror mode works.
 
-- **Kurve und Zahl (oben)** — oberer Umkehrpunkt der Wiederholung
-- **Streifen darunter, "unten tippen"** — unterer Umkehrpunkt, wo die Last am geringsten
-  ist und die nächste Wiederholung anfängt
+The button in the middle switches between three modes:
 
-Zwei verschieden fühlbare Vibrationen, du musst nicht hinschauen. Die Marken erscheinen
-als blaue Striche oben und orange Striche unten in der Kurve, die roten Punkte des
-Algorithmus dazwischen. Der Pfeil oben rechts nimmt den jeweils letzten Tipp zurück, egal
-aus welcher Zone.
+- **Phone counts**: the phone lies on the stack, the watch shows its count and taps the
+  wrist at every repetition. Start, Stop and Reset work from either side.
+- **Watch on stack**: the watch, taken off, lies on the stack and counts by itself.
+- **Record**: counts nothing, records acceleration and attitude at 100 Hz, asks for the
+  true count afterwards and sends the file to the phone's history. It stays on the
+  watch until the phone confirms it. Nothing in this repository analyses these
+  recordings any more; the wrist detector was removed.
 
-Beide Umkehrpunkte zusammen klammern jede Wiederholung ein: unten→oben ist die
-konzentrische Phase, oben→unten die exzentrische. Damit werden auch die Phasendauern
-überprüfbar, die die App anzeigt — bisher hatten die außerhalb synthetischer Signale gar
-keine Referenz.
+---
 
-Gespeichert werden nicht nur die Anzahl, sondern die **Zeitpunkte**. Damit vergleicht
-`scripts/evaluate_exports.py` Wiederholung für Wiederholung statt nur Summen:
+## Using it
 
-```
-Variante    Treffer  zu viel   fehlt    Versatz
-A                10        0       0    -0.31 s
-```
+**Training** is what the app opens in. Press **Start**, put the phone on top of the
+weight stack, lift. How the phone lies does not matter: the counter works on the
+magnitude of the acceleration. Each counted repetition vibrates and, if switched on,
+is spoken; each number is said once. **Stop** makes one last pass, so a repetition
+finished just before it still counts. Under the count: the set's duration and how far
+the load moved per repetition, the median over the set.
 
-"Versatz" ist der typische zeitliche Abstand zwischen Tipp und erkannter Wiederholung —
-der Algorithmus markiert die Spitze der Geschwindigkeit, du tippst, wenn du die
-Wiederholung spürst. Dazu kommt der Phasenvergleich:
+**Timer**, next to Start, delays the recording by 3, 5, 10 or 15 s, time to put the
+phone down and get into position. Nothing is recorded during the countdown.
 
-```
-Satz                Wdh.   con [s]   ecc [s]   App con   App ecc
-2026-08-30T17:12       6      1.50      2.20      1.71      1.97
-```
+**The strip above Start** takes the exercise and weight, stamped onto every set until
+changed.
 
-**Nach dem Satz.** Der Zähler bleibt stehen, auch wenn du nicht sofort auf Stop drückst.
-Sobald sich zwei Sekunden lang nichts mehr bewegt, wird die Kurve eingefroren und keine
-neuen Wiederholungen mehr angenommen — vorher hat der Zähler im Stillstand noch
-Phantom-Wiederholungen erfunden und den fertigen Satz verdorben.
+**History**, the list icon, keeps the last 50 sets. Each is stored on Stop, and also on
+Reset, so Reset never throws a set away. Enter the true count of a set and its count
+turns green when it matches and orange when not. Opening a set shows its curve with the
+repetitions counted and the marks tapped: marks can be moved, added and deleted, with
+zoom, pan, undo and redo.
 
-**Timer.** Der Knopf "Timer" stellt eine Verzögerung zwischen Start und der ersten
-Messung ein (3 bis 15 s), wie der Selbstauslöser einer Kamera. Zeit, das Handy auf den
-Block zu legen und in Position zu gehen. Während der Countdown läuft, wird nichts
-aufgezeichnet.
+**Settings**, the gear: vibration, the voice and a sample of it, and the watch link.
 
-**Verlauf.** Die letzten zehn Sätze werden automatisch gespeichert — beim Stop und auch
-dann, wenn du versehentlich Reset drückst. Pro Satz: was jede Variante gezählt hat, die
-Rohaufnahme, und ein Feld für die tatsächliche Wiederholungszahl. Trag die ein, dann
-färbt sich die Zählung grün, wenn sie passt, und orange, wenn nicht.
+**Developer mode**, the switch at the bottom of the settings, is for checking the
+counter rather than training. It unlocks:
 
-**Großer Start-Knopf.** Unten über die volle Breite — der einzige Knopf, den du triffst,
-ohne hinzuschauen. Er wird rot mit "Stop", während aufgezeichnet wird, und orange mit
-"Abbrechen", solange der Timer läuft.
+- **Measurement mode** on the main screen: the plot and the strip under it become two
+  tap areas, top and bottom of each repetition, tapped while lifting. The arrow takes
+  back the last tap. The sampling rate and the phase durations appear under the count.
+- **Export**: every stored set as one ZIP, each raw signal as a CSV plus an
+  `index.json` with count, taps, label and mode. AirDrop it to the Mac.
+- **Delete all**, under the export, so the order on offer is share first, then clear.
+- **Demo**: a recorded set played back without the sensor.
 
-**Der Zähler lernt pro Satz und korrigiert sich.** Maßstab ist der zurückgelegte Weg des
-Blocks, und der Referenzwert kommt aus dem laufenden Satz — jede Übung hat einen anderen
-Hub. Weil bei jedem Durchlauf der ganze Satz neu bewertet wird, darf der Zähler sich
-irren und zurücknehmen:
+## On the Mac
 
-- Der Griff, mit dem du den Block ins Startposition hebst, zählt ein paar Sekunden lang
-  als Wiederholung. Sobald zwei echte den Maßstab gesetzt haben, verschwindet er aus der
-  Zahl und aus der Kurve.
-- Eine letzte Wiederholung, die nur noch halb hochkommt, wird gar nicht erst gezählt.
-
-Die Schwelle liegt bei 65 % des Satz-Medians (`minRomFrac` in `RepCounter.swift`). Zahl
-und rote Punkte in der Kurve zeigen immer dasselbe — was gezählt ist, ist markiert.
-
-Preis dafür: der Zähler springt rund eine Sekunde nach dem oberen Umkehrpunkt hoch statt
-sofort. Vorher lässt sich der Weg nicht zuverlässig messen.
-
-**Demo-Knopf.** Spielt zehn volle und zwei nur angesetzte Wiederholungen durch dieselbe
-Pipeline. Erwartetes Ergebnis: Zähler 10, und die zwei kurzen Hübe in der Kurve bleiben
-ohne roten Punkt. Läuft auch im Simulator, der keinen Beschleunigungssensor hat.
-
-**Export CSV → Teilen.** Schreibt die Rohaufnahme raus (AirDrop an den Mac). Damit
-lässt sich ein Satz nachträglich am Rechner auswerten:
+Unzip an export into a folder of its own and score the sets that carry a true count:
 
 ```bash
-python3 -m repper.cli /pfad/zur/repper_38s_10reps.csv --verbose
+python3 scripts/evaluate_streaming.py <folder> --offline
 ```
 
-**Kein Berechtigungsdialog.** Der rohe Beschleunigungssensor braucht unter iOS keine
-Nutzerfreigabe. Das Display bleibt während der Aufnahme an.
+Sets without a true count are scored against zero, so leave them out or enter the count
+first. A single recording through the offline pipeline:
 
-**Stand der Prüfung.** Das Projekt baut mit Xcode 26.5 ohne Warnungen, läuft im
-Simulator (iPhone 17 Pro, iOS 26.5) und zählt den Demo-Satz korrekt: 10 von 10, con/ecc
-1,7 / 2,1 s. Der Zähl-Algorithmus stimmt außerdem auf allen acht Testaufnahmen exakt mit
-der Python- und der JS-Version überein. **Ungetestet ist nur der echte Sensor** — dafür
-braucht es dein iPhone und einen Gewichtsblock.
+```bash
+PYTHONPATH=src python3 -m repper.cli <file.csv> --verbose
+```
 
-**Rechenlast.** Eine Analyse über das volle 60-Sekunden-Fenster kostet ~7 ms (Release).
-Bei vier Auswertungen pro Sekunde sind das wenige Prozent Hauptthread — das Display
-bleibt flüssig. Im Debug-Build ist es langsamer, deshalb tickt der Demo-Satz sichtbar
-hoch statt sofort fertig zu sein.
+## Good to know
 
-**Sprache.** Die App gibt es auf Deutsch und Englisch, sie folgt der Sprache des iPhones
-(einzeln umstellbar unter Einstellungen › Apps › Repper › Sprache). Jede andere Sprache
-bekommt Englisch. Im Code stehen die Texte englisch, die deutschen liegen in
-`Shared/Localizable.xcstrings`, die Texte für die Info.plist in je einer
-`InfoPlist.xcstrings` pro Target. Einen neuen Text trägt Xcode beim Bauen selbst in den
-Katalog ein; dort fehlt dann nur noch die deutsche Fassung. Im Simulator lässt sich die
-Sprache erzwingen: Scheme › Edit Scheme › Run › Options › App Language.
+**No permission prompt.** The raw accelerometer needs none on iOS. The display stays on
+while a set is recorded.
+
+**Language.** German and English, following the phone (per app under Settings › Apps ›
+Repper › Language); any other language gets English. The code holds the English
+strings, the German ones live in `Shared/Localizable.xcstrings`, the Info.plist texts
+in one `InfoPlist.xcstrings` per target. Xcode adds a new string to the catalogue when
+it builds; only the German has to be filled in.
