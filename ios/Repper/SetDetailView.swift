@@ -21,6 +21,7 @@ struct SetDetailView: View {
     @State private var bottoms: [Double] = []
     @State private var selected: Mark?
     @State private var loading = true
+    @State private var note = ""
 
     /// Fixed for the recording, so it is computed once rather than per drawn point.
     /// It used to be `vel.map(abs).max()` inside the y mapping, which allocated an
@@ -70,6 +71,7 @@ struct SetDetailView: View {
         GeometryReader { outer in
             let landscape = outer.size.width > outer.size.height
             VStack(spacing: 10) {
+                header
                 if loading {
                     ProgressView("Analysing the signal …")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -87,7 +89,7 @@ struct SetDetailView: View {
             }
             .padding(landscape ? 8 : 16)
         }
-        .navigationTitle(record.shortDate)
+        // The date is in the header over the plot, next to the name it belongs to.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -426,6 +428,29 @@ struct SetDetailView: View {
 
     // MARK: - Chrome
 
+    /// The same head as the set's row in History: what the set was, editable, and when.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
+                                           : "Which exercise? (e.g. Lat Pulldown 60 kg)",
+                      text: $note, axis: .vertical)
+                .font(.headline)
+                .lineLimit(1...2)
+                .textFieldStyle(.plain)
+                .onAppear {
+                    note = store.records.first { $0.id == record.id }?.note ?? record.note ?? ""
+                }
+                // Saved on every keystroke, as in History: leaving the screen is the
+                // normal way to finish, and it must not drop the text.
+                .onChange(of: note) { _, new in store.setNote(new, for: record) }
+                .submitLabel(.done)
+            Text(verbatim: "\(record.shortDate) · \(record.duration.fixed(0)) s")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var legend: some View {
         HStack(spacing: 12) {
             dot(.red, "counted")
@@ -519,11 +544,13 @@ struct SetDetailView: View {
                 Text("counted").foregroundStyle(.secondary)
                 Text("\(record.count)").monospacedDigit()
                 Spacer()
+                // Top is blue and bottom orange everywhere: in the plot, in the legend,
+                // in the tap zones, and here. Colouring the top count by whether it
+                // matched turned it orange, the bottom's colour, whenever it did not.
                 Text("top").foregroundStyle(.secondary)
-                Text("\(tops.count)").monospacedDigit()
-                    .foregroundStyle(tops.count == record.count ? .green : .orange)
+                Text("\(tops.count)").monospacedDigit().foregroundStyle(.blue)
                 Text("bottom").foregroundStyle(.secondary)
-                Text("\(bottoms.count)").monospacedDigit()
+                Text("\(bottoms.count)").monospacedDigit().foregroundStyle(.orange)
             }
             .font(.subheadline)
             Text("“Actual” follows the top marks.")
