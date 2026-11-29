@@ -173,23 +173,14 @@ private struct SetRow: View {
     }
 
     /// One repetition fewer or more, starting from the counted number, so the first press
-    /// already stores a correction. Two plain symbols rather than a `Stepper`, whose grey
-    /// block crowded everything beside it.
+    /// already stores a correction, which is also a confirmation.
     private var adjustButtons: some View {
-        HStack(spacing: 14) {
-            Button { adjust(by: -1) } label: { Image(systemName: "minus.circle") }
-                .buttonStyle(.borderless)
-                .disabled((record.trueReps ?? record.count) <= 0)
-                .accessibilityLabel(Text("One fewer"))
-            Button { adjust(by: 1) } label: { Image(systemName: "plus.circle") }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text("One more"))
-        }
-        .font(.title3)
-    }
-
-    private func adjust(by step: Int) {
-        store.setTrueReps(max(0, (record.trueReps ?? record.count) + step), for: record)
+        Stepper("Actual", value: Binding(
+            get: { record.trueReps ?? record.count },
+            set: { store.setTrueReps(max(0, $0), for: record) }
+        ), in: 0...100)
+        .labelsHidden()
+        .fixedSize()
     }
 
     /// A symbol and a word kept close and on one line. `Label` in a bordered button set
