@@ -62,46 +62,30 @@ private struct SetRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(record.shortDate).font(.subheadline).foregroundStyle(.secondary)
-                if record.isWrist {
-                    Text(record.machine.map(WristRecordingFile.displayName)
-                         ?? String(localized: "Wrist"))
-                        .font(.caption2)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.25))
-                        .clipShape(Capsule())
-                }
-                if record.isMeasurement {
-                    Text("Measurement")
-                        .font(.caption2)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.25))
-                        .clipShape(Capsule())
-                }
-                if !record.manualMarks.isEmpty {
-                    Text("\(record.manualMarks.count)× tapped")
-                        .font(.caption2)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.25))
-                        .clipShape(Capsule())
-                }
-                if let travel = record.travelSummary {
-                    // The distance is an estimate, so it sits here as a figure to
-                    // compare sets by rather than anywhere it would read as measured.
-                    Text(verbatim: "\((travel.median * 100).fixed(0)) cm ±\(travel.spread.percent)")
-                        .font(.caption2)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.green.opacity(0.22))
-                        .clipShape(Capsule())
-                }
-                Spacer()
+            // Date, chips and figures used to share one line, and on a phone none of
+            // them fitted: the date broke in two, "Measurement" broke mid-word and the
+            // figures ran to three lines. Now the date and the figures share the first
+            // line and the chips get the second.
+            HStack(alignment: .firstTextBaseline) {
+                Text(record.shortDate).font(.subheadline.weight(.semibold))
+                Spacer(minLength: 8)
                 Text("""
                     \(record.duration.fixed(0)) s · \(record.sampleCount) samples · \
                     \(record.measuredRate.fixed(0)) Hz
                     """)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
+            if hasChips {
+                // One line if they fit, one under the other if they do not: four
+                // chips side by side are wider than a small phone.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { chips }
+                    VStack(alignment: .leading, spacing: 4) { chips }
+                }
             }
 
             // Carried over from the series label when the set was recorded, editable
@@ -109,7 +93,7 @@ private struct SetRow: View {
             TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
                                            : "Which exercise? (e.g. Lat Pulldown 60 kg)",
                       text: $note, axis: .vertical)
-                .font(.caption)
+                .font(.subheadline)
                 .lineLimit(1...3)
                 .textFieldStyle(.plain)
                 .onAppear { note = record.note ?? "" }
@@ -158,6 +142,41 @@ private struct SetRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var hasChips: Bool {
+        record.isWrist || record.isMeasurement || !record.manualMarks.isEmpty
+            || record.travelSummary != nil
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        if record.isWrist {
+            chip(Text(record.machine.map(WristRecordingFile.displayName)
+                      ?? String(localized: "Wrist")), .blue)
+        }
+        if record.isMeasurement {
+            chip(Text("Measurement"), .orange)
+        }
+        if !record.manualMarks.isEmpty {
+            chip(Text("\(record.manualMarks.count)× tapped"), .blue)
+        }
+        if let travel = record.travelSummary {
+            // The distance is an estimate, so it sits here as a figure to compare
+            // sets by rather than anywhere it would read as measured.
+            chip(Text(verbatim: "\((travel.median * 100).fixed(0)) cm ±\(travel.spread.percent)"),
+                 .green)
+        }
+    }
+
+    /// At its own width: fitted to the row, "Measurement" broke mid-word.
+    private func chip(_ text: Text, _ tint: Color) -> some View {
+        text.font(.caption)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.25), in: Capsule())
     }
 
     /// Green once the count matches what was tapped in, orange when it does not.
