@@ -427,14 +427,15 @@ final class RepSession: ObservableObject {
         drainInbox()
         let analysis = isRunning || demoTask != nil ? counter.update() : counter.last
         count = counter.count
-        if count > announced {
-            // One signal per repetition, even when a pass confirms several at once.
-            while announced < count {
-                announced += 1
-                feedback.counted(announced)
-            }
-        } else if count < announced {
-            announced = count          // a reset or a withdrawn repetition
+        // One signal per repetition, even when a pass confirms several at once, and
+        // never the same number twice. A withdrawn repetition does not lower the mark:
+        // near the window's edge the counter can withdraw one and confirm it again a
+        // pass later, and following it down made the voice say "25, 25" -- 28 times
+        // across 11 of 56 recorded sets. The price is that after a withdrawal that
+        // stands, the next repetition goes unannounced. Start and reset clear the mark.
+        while announced < count {
+            announced += 1
+            feedback.counted(announced)
         }
         sampleCount = recorded.count
         duration = recorded.last?.t ?? 0
