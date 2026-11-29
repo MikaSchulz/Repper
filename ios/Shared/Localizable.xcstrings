@@ -1135,12 +1135,12 @@
         }
       }
     },
-    "Unlocks measurement mode: two tap areas for marking every repetition by hand, plus the sampling rate and the phase durations under the counter. It is there to check the counter — for training you need none of it." : {
+    "Unlocks measurement mode: two tap areas for marking every repetition by hand, plus the sampling rate and the phase durations under the counter. Below, it also shows the export, deleting recordings and the demo. It is there to check the counter — for training you need none of it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schaltet den Messmodus frei: zwei Tippflächen, mit denen du jede Wiederholung von Hand mitmarkierst, dazu Abtastrate und Phasendauern unter dem Zähler. Das dient dazu, den Zähler zu prüfen — zum Training brauchst du nichts davon."
+            "value" : "Schaltet den Messmodus frei: zwei Tippflächen, mit denen du jede Wiederholung von Hand mitmarkierst, dazu Abtastrate und Phasendauern unter dem Zähler. Darunter erscheinen außerdem Export, Löschen der Aufnahmen und die Demo. Das dient dazu, den Zähler zu prüfen — zum Training brauchst du nichts davon."
           }
         }
       }

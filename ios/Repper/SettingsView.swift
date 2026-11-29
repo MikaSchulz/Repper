@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Everything that is not needed while a set is running: handing data over, the watch
-/// link, and the demo. Keeping these off the main screen leaves the counter, the plot
-/// and the two tap zones, which are the only things worth looking at mid-set.
+/// Everything that is not needed while a set is running. Keeping it off the main screen
+/// leaves the counter and the plot, which are the only things worth looking at mid-set.
+/// Handing data over, clearing it and the demo only matter when checking the counter,
+/// so they appear with developer mode, under its switch.
 struct SettingsView: View {
     @ObservedObject var session: RepSession
     /// The sheet stays open while "delete all" empties the history, and `RepSession`
@@ -26,11 +27,13 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 feedbackSection
-                exportSection
-                deleteSection
                 watchSection
-                demoSection
                 devSection
+                if session.devMode {
+                    exportSection
+                    deleteSection
+                    demoSection
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -191,8 +194,9 @@ struct SettingsView: View {
         } footer: {
             Text("""
                 Unlocks measurement mode: two tap areas for marking every repetition by \
-                hand, plus the sampling rate and the phase durations under the counter. It \
-                is there to check the counter — for training you need none of it.
+                hand, plus the sampling rate and the phase durations under the counter. \
+                Below, it also shows the export, deleting recordings and the demo. It is \
+                there to check the counter — for training you need none of it.
                 """)
         }
     }
