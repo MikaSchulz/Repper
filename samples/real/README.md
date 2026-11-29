@@ -1,13 +1,15 @@
 # Real recordings with hand-tapped ground truth
 
-Fifty-six sets recorded with the app between 24 and 29 November 2026, most of them with
-the phone held and moved up and down by hand at varying tempo. Every set carries a tap
-at the top and at the bottom of each repetition, put in while moving: 1014 marked
-repetitions in all, three sets of a phone left motionless. Five carry a measured travel.
+Seventy-eight sets recorded with the app between 24 and 29 November 2026: 1314
+repetitions with a known true count, three sets of a phone left motionless, five with a
+measured travel.
 
-They come in two groups. The 38 up to 27 November 16:52 are the sets the counter was
-developed on. The 18 after them are a holdout: recorded once the rules had settled and
-never used to choose one. See [the holdout](#the-holdout-27-to-29-november).
+The first 56 were mostly moved up and down by hand at varying tempo, with a tap at the
+top and at the bottom of each repetition put in while moving. The 38 of those up to 27
+November 16:52 are the sets the counter was developed on; the 18 after them are a
+holdout, recorded once the rules had settled and never used to choose one. See [the
+holdout](#the-holdout-27-to-29-november). The last 22 were lifted on machines in a gym,
+the phone on the weight stack. See [machine sets](#machine-sets-29-november).
 
 These are the first recordings in this project that are neither synthetic nor
 out-of-domain. Everything before them was generated from the published phase-duration
@@ -91,6 +93,28 @@ peak-counting rule. Bold marks an error of more than one.
 | 11-29 10:42 | 20 | 20 | 2.0 s | 42 s | 10 cm hub schnell |
 | 11-29 10:43 | 6 | 7 | 5.3 s | 37 s | 10 cm hub langsam |
 | 11-29 10:44 | 12 | 12 | 3.0 s | 36 s | 30 cm hub |
+| 11-29 12:57 | 18 | 18 | 3.7 s | 73 s | — |
+| 11-29 14:20 | 17 | 18 | 2.2 s | 47 s | Lat 45 |
+| 11-29 14:23 | 19 | 19 | 3.1 s | 64 s | Lat 53 |
+| 11-29 14:26 | 14 | 14 | 3.1 s | 50 s | Lat 53 |
+| 11-29 14:28 | 10 | 10 | 3.4 s | 38 s | Lat 53 |
+| 11-29 14:31 | 15 | 15 | 3.2 s | 53 s | Ruder am Gerät 45 |
+| 11-29 14:33 | 11 | 11 | 3.0 s | 38 s | Ruder am Gerät 45 |
+| 11-29 14:37 | 15 | 15 | 3.4 s | 55 s | Ruder am Gerät 45 |
+| 11-29 14:42 | 16 | 16 | 2.6 s | 51 s | Reverse fly 35 |
+| 11-29 14:45 | 10 | 10 | 3.0 s | 36 s | Reverse fly 30 |
+| 11-29 14:49 | 10 | 10 | 3.0 s | 45 s | Reverse fly 30 |
+| 11-29 14:53 | 18 | 18 | 4.5 s | 84 s | Bizeps SZ 40 |
+| 11-29 14:56 | 12 | 12 | 4.1 s | 60 s | Bizeps SZ 45 |
+| 11-29 14:59 | 11 | 11 | 4.2 s | 51 s | Bizeps SZ 45 |
+| 11-29 15:05 | 13 | 13 | 4.3 s | 59 s | Hammer curl cable 35 |
+| 11-29 15:08 | 10 | 10 | 3.8 s | 46 s | Hammer curl cable 40 |
+| 11-29 15:11 | 16 | 16 | 3.1 s | 59 s | Back extension 50 |
+| 11-29 15:14 | 14 | 14 | 3.4 s | 54 s | Back extension 50 |
+| 11-29 15:17 | 10 | 10 | 3.1 s | 40 s | Back extension 55 |
+| 11-29 15:20 | 20 | 20 | 3.2 s | 67 s | Core Extension |
+| 11-29 15:23 | 13 | 13 | 3.9 s | 52 s | Core Extension |
+| 11-29 15:26 | 8 | 8 | 3.8 s | 32 s | Core Extension |
 
 The label is the note typed into the app, and it is not always about the set it sits
 on: "Sehr langsam" on sets at 1.5 s per repetition looks like a note left standing from
@@ -152,6 +176,38 @@ carry the correction. 11-27 19:31 is missing one bottom tap, which changes nothi
 taps and seven bottom taps, and the signal one more 10 cm up-and-down at 1.0 s, before
 the first tap at 5.5 s; the counter and the offline pass both count seven. Probably a
 repetition made before tapping began, but the taps say six and that is what stands.
+
+## Machine sets: 29 November
+
+Twenty-two sets from one gym session, the phone lying on the weight stack: lat
+pulldown, seated row, reverse fly, biceps curl with an SZ bar, hammer curl on a cable,
+back extension and core extension, plus one unlabelled set at 12:57. 300 repetitions,
+2.2 to 4.5 s each, the load moving 28 to 63 cm. Only 12:57 and 14:20 carry taps. For the
+rest the true count was entered after the set in the history, whose stepper starts at
+the app's count: confirming that count takes a tap on + and one on −, so agreeing was a
+decision, but one made by someone who had just seen the number.
+
+| | errors over 300 repetitions |
+|---|---|
+| the phone, at the time | 1 |
+| the counter as it is now | 0 |
+| offline, whole set at once | 2 |
+
+The phone's one is 14:20, the lat pulldown at 45. It counted the grip that lifts the
+stack off its rest, at 3.3 s, 1.3 s before the first tapped repetition: the case of
+issue #1. The replay does not count it; that commit sits at the edge of the two-sightings
+rule, where the phone's timer and the replay's even cadence part.
+
+What these sets do not contain: no pause inside a set longer than 7 s (#2), no partial
+repetition (#3), and no pickup before Stop (#4). After the last repetition the phone lay
+still for 3 to 14 s before Stop, and nothing was counted in that time.
+
+On tilt, for #4: on the stack machines the direction of gravity in the phone's own axes
+moved by 0.1° (p95) over the whole set. On the core extension the phone tilted by 60 to
+73° (p95) during each set and by up to 175° near its end, and those three sets are
+counted right. A rule that stops counting once the phone tilts would have stopped all
+three within their first seconds. Tilt can only tell a pickup if the phone is known to
+lie on a stack, and nothing tells the counter that.
 
 ### What the holdout found
 

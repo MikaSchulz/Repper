@@ -4,8 +4,8 @@ Counting gym repetitions from a smartphone accelerometer lying on a machine's we
 stack. Velocity domain, after Viecelli et al. 2020 (`10.1371/journal.pone.0235156`).
 
 What is here: the pipeline in Python, the same pipeline ported to Swift for the app, a
-generator for synthetic sets with ground truth, 56 real recordings with hand-tapped
-ground truth, tests for both implementations, and an iPhone app with a watch companion.
+generator for synthetic sets with ground truth, 78 real recordings with a known true
+count, tests for both implementations, and an iPhone app with a watch companion.
 
 Dependencies: Python 3.10+ with numpy. Xcode, for the app. Nothing else.
 
@@ -135,20 +135,24 @@ error of a video reference.
 
 ### Real recordings, hand-tapped ground truth
 
-56 recordings in `samples/real`, 1014 tapped repetitions, three of them a phone left
-motionless. Every set carries a tap at the top and at the bottom of each repetition, put
-in while moving. The counter was developed on the first 38; the last 18 were recorded
-after it had settled and never used to choose anything.
+78 recordings in `samples/real`, 1314 repetitions with a known true count, three of
+them a phone left motionless. The first 56 were mostly moved by hand, with a tap at the
+top and at the bottom of each repetition put in while moving. The counter was developed
+on the first 38; the 18 after them were recorded once it had settled and never used to
+choose anything. The last 22 are the first sets lifted on machines in a gym, the phone
+on the weight stack, with the true count entered after each set.
 
-| total error | 38 sets, 746 reps | holdout, 18 sets, 268 reps |
-|---|---|---|
-| what the phone counted at the time | 129 (17.3 %), peak detection | 15 (5.6 %), velocity lobes |
-| velocity lobes, offline over the whole set | 58 (7.8 %) | 25 (9.3 %) |
-| velocity lobes, as the app counts now | **17 (2.3 %)** | **13 (4.9 %)** |
+| total error | 38 sets, 746 reps | holdout, 18 sets, 268 reps | machines, 22 sets, 300 reps |
+|---|---|---|---|
+| what the phone counted at the time | 129 (17.3 %), peak detection | 15 (5.6 %), velocity lobes | 1 (0.3 %) |
+| velocity lobes, offline over the whole set | 58 (7.8 %) | 25 (9.3 %) | 2 (0.7 %) |
+| velocity lobes, as the app counts now | **17 (2.3 %)** | **13 (4.9 %)** | **0** |
 
-The holdout column is the honest one. On sets it had not seen the error more than
-doubled: 2.3 % is what these rules achieve on the recordings that shaped them. Over all
-56, 30 errors, 3.0 %; largest single error 4.
+On sets it had not seen, moved by hand, the error more than doubled: 2.3 % is what
+these rules achieve on the recordings that shaped them. On the use they are built for,
+a phone lying on a stack at 2 to 4.5 s a repetition, they made no error in one session
+of 300 repetitions; one person, one gym, and no pauses, partial repetitions or pickups
+among them. Over all 78, 30 errors, 2.3 %; largest single error 4.
 
 The last line is the one that matters, and it is the one that was unmeasurable until
 `repper.streaming` existed. The offline pipeline sees a whole set at once; the counter on
@@ -227,7 +231,7 @@ test/real/               real recordings with hand counts, gzipped: the 189 s se
                          that found the length dependence, and the 102 s still
                          recording that the idle guard is tested against
 test/streaming_pins.json what both streaming counters must count
-samples/real/            56 recordings with hand-tapped ground truth, and what
+samples/real/            78 recordings with a known true count, and what
                          each one broke
 ```
 
@@ -295,7 +299,7 @@ as soon as the wrist drops. It can also mark repetitions by hand, like the phone
    measured against either a generator or a human tapping a screen. Three machines,
    filmed in parallel, annotated in Kinovea.
 
-2. **A second device and a second body.** All 56 recordings come from one person and one
+2. **A second device and a second body.** All 78 recordings come from one person and one
    iPhone. Nothing here shows the thresholds survive a different sensor.
 
 3. **Three ways the counter still miscounts**, all found on the holdout, none fixed.
