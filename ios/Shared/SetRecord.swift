@@ -117,9 +117,9 @@ struct SetRecord: Codable, Identifiable {
         purpose = try c.decodeIfPresent(String.self, forKey: .purpose) ?? "training"
     }
 
+    /// Day, month and time in the reader's own order: "24.11., 09:58" in German,
+    /// "11/24, 9:58 AM" in English.
     var shortDate: String {
-        let f = DateFormatter()
-        f.dateFormat = "dd.MM. HH:mm"
-        return f.string(from: date)
+        date.formatted(.dateTime.day().month(.twoDigits).hour().minute())
     }
 }

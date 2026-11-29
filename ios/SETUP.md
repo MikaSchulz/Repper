@@ -171,3 +171,11 @@ braucht es dein iPhone und einen Gewichtsblock.
 Bei vier Auswertungen pro Sekunde sind das wenige Prozent Hauptthread — das Display
 bleibt flüssig. Im Debug-Build ist es langsamer, deshalb tickt der Demo-Satz sichtbar
 hoch statt sofort fertig zu sein.
+
+**Sprache.** Die App gibt es auf Deutsch und Englisch, sie folgt der Sprache des iPhones
+(einzeln umstellbar unter Einstellungen › Apps › Repper › Sprache). Jede andere Sprache
+bekommt Englisch. Im Code stehen die Texte englisch, die deutschen liegen in
+`Shared/Localizable.xcstrings`, die Texte für die Info.plist in je einer
+`InfoPlist.xcstrings` pro Target. Einen neuen Text trägt Xcode beim Bauen selbst in den
+Katalog ein; dort fehlt dann nur noch die deutsche Fassung. Im Simulator lässt sich die
+Sprache erzwingen: Scheme › Edit Scheme › Run › Options › App Language.

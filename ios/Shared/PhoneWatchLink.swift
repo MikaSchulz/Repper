@@ -20,7 +20,7 @@ enum LinkKey {
 class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
 
     @Published private(set) var reachable = false
-    @Published private(set) var linkStatus = "nicht aktiviert"
+    @Published private(set) var linkStatus = String(localized: "not activated")
 
     private let session: WCSession? = WCSession.isSupported() ? .default : nil
 
@@ -32,7 +32,7 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
 
     func activate() {
         guard let session else {
-            linkStatus = "WatchConnectivity nicht unterstützt"
+            linkStatus = String(localized: "WatchConnectivity not supported")
             return
         }
         session.delegate = self
@@ -47,18 +47,22 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         guard let session else { return }
         var parts: [String] = []
         switch session.activationState {
-        case .activated: parts.append("aktiv")
-        case .inactive: parts.append("inaktiv")
-        case .notActivated: parts.append("nicht aktiviert")
+        case .activated: parts.append(String(localized: "active"))
+        case .inactive: parts.append(String(localized: "inactive"))
+        case .notActivated: parts.append(String(localized: "not activated"))
         @unknown default: parts.append("?")
         }
         #if os(iOS)
-        parts.append(session.isPaired ? "gekoppelt" : "keine Uhr gekoppelt")
-        parts.append(session.isWatchAppInstalled ? "App auf Uhr" : "App fehlt auf Uhr")
+        parts.append(session.isPaired ? String(localized: "paired")
+                                      : String(localized: "no watch paired"))
+        parts.append(session.isWatchAppInstalled ? String(localized: "app on watch")
+                                                 : String(localized: "app missing on watch"))
         #else
-        parts.append(session.isCompanionAppInstalled ? "App auf Handy" : "App fehlt auf Handy")
+        parts.append(session.isCompanionAppInstalled ? String(localized: "app on phone")
+                                                     : String(localized: "app missing on phone"))
         #endif
-        parts.append(session.isReachable ? "erreichbar" : "nicht erreichbar")
+        parts.append(session.isReachable ? String(localized: "reachable")
+                                         : String(localized: "not reachable"))
         // Only publish on an actual change: this runs on every send, and writing to a
         // @Published property rebuilds the views observing it whether or not the value
         // differs.

@@ -10,11 +10,12 @@ struct HistoryView: View {
         NavigationStack {
             Group {
                 if store.records.isEmpty {
-                    ContentUnavailableView("Noch keine Sätze",
+                    ContentUnavailableView("No sets yet",
                                            systemImage: "clock.arrow.circlepath",
-                                           description: Text("Aufgezeichnete Sätze landen "
-                                                             + "hier automatisch — auch wenn "
-                                                             + "du danach Reset drückst."))
+                                           description: Text("""
+                                               Recorded sets land here on their own — \
+                                               even if you press Reset afterwards.
+                                               """))
                 } else {
                     List {
                         ForEach(store.records) { record in
@@ -37,15 +38,15 @@ struct HistoryView: View {
                     }
                 }
             }
-            .navigationTitle("Verlauf")
+            .navigationTitle("History")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    Button("Done") { dismiss() }
                 }
                 if !store.records.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         ShareLink(items: store.records.flatMap { store.exportURLs(for: $0) }) {
-                            Label("Alle exportieren", systemImage: "square.and.arrow.up")
+                            Label("Export all", systemImage: "square.and.arrow.up")
                         }
                     }
                 }
@@ -64,21 +65,22 @@ private struct SetRow: View {
             HStack {
                 Text(record.shortDate).font(.subheadline).foregroundStyle(.secondary)
                 if record.isWrist {
-                    Text(record.machine ?? "Handgelenk")
+                    Text(record.machine.map(WristRecordingFile.displayName)
+                         ?? String(localized: "Wrist"))
                         .font(.caption2)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.blue.opacity(0.25))
                         .clipShape(Capsule())
                 }
                 if record.isMeasurement {
-                    Text("Messung")
+                    Text("Measurement")
                         .font(.caption2)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.orange.opacity(0.25))
                         .clipShape(Capsule())
                 }
                 if !record.manualMarks.isEmpty {
-                    Text("\(record.manualMarks.count)× getippt")
+                    Text("\(record.manualMarks.count)× tapped")
                         .font(.caption2)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.blue.opacity(0.25))
@@ -87,24 +89,25 @@ private struct SetRow: View {
                 if let travel = record.travelSummary {
                     // The distance is an estimate, so it sits here as a figure to
                     // compare sets by rather than anywhere it would read as measured.
-                    Text(String(format: "%.0f cm ±%.0f %%",
-                                travel.median * 100, travel.spread * 100))
+                    Text(verbatim: "\((travel.median * 100).fixed(0)) cm ±\(travel.spread.percent)")
                         .font(.caption2)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color.green.opacity(0.22))
                         .clipShape(Capsule())
                 }
                 Spacer()
-                Text(String(format: "%.0f s · %d Samples · %.0f Hz",
-                            record.duration, record.sampleCount, record.measuredRate))
+                Text("""
+                    \(record.duration.fixed(0)) s · \(record.sampleCount) samples · \
+                    \(record.measuredRate.fixed(0)) Hz
+                    """)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
 
             // Carried over from the series label when the set was recorded, editable
             // afterwards: a mislabelled recording is worse than an unlabelled one.
-            TextField(record.isMeasurement ? "Wie bewegt? (z. B. Handy flach, Arm 90°)"
-                                           : "Welche Übung? (z. B. Lat Pulldown 60 kg)",
+            TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
+                                           : "Which exercise? (e.g. Lat Pulldown 60 kg)",
                       text: $note, axis: .vertical)
                 .font(.caption)
                 .lineLimit(1...3)
@@ -119,11 +122,11 @@ private struct SetRow: View {
                 .submitLabel(.done)
 
             if record.isWrist {
-                Text("Rohaufnahme mit Lage — wird am Rechner ausgewertet, nicht hier gezählt.")
+                Text("Raw recording with orientation — analysed on the computer, not counted here.")
                     .font(.caption2).foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 8) {
-                    Text("gezählt").font(.footnote).foregroundStyle(.secondary)
+                    Text("counted").font(.footnote).foregroundStyle(.secondary)
                     Text("\(record.count)")
                         .font(.title3.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(colorForCount)
@@ -132,7 +135,7 @@ private struct SetRow: View {
             }
 
             HStack(spacing: 10) {
-                Text("Tatsächlich").font(.footnote)
+                Text("Actual").font(.footnote)
 
                 // The value has to live outside the Stepper: labelsHidden() would hide it.
                 Text(record.trueReps.map(String.init) ?? "—")
@@ -141,7 +144,7 @@ private struct SetRow: View {
                     .frame(minWidth: 26, alignment: .leading)
                     .foregroundStyle(record.trueReps == nil ? .secondary : .primary)
 
-                Stepper("Tatsächlich", value: Binding(
+                Stepper("Actual", value: Binding(
                     get: { record.trueReps ?? record.count },
                     set: { store.setTrueReps($0, for: record) }
                 ), in: 0...100)

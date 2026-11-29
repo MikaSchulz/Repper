@@ -6,7 +6,7 @@ import SwiftUI
 /// and the two tap zones, which are the only things worth looking at mid-set.
 struct SettingsView: View {
     @ObservedObject var session: RepSession
-    /// The sheet stays open while "alle löschen" empties the history, and `RepSession`
+    /// The sheet stays open while "delete all" empties the history, and `RepSession`
     /// does not republish its store's changes — so the store is observed in its own
     /// right, or the counts here would keep showing what was deleted a moment ago.
     @ObservedObject var store: SetStore
@@ -33,11 +33,11 @@ struct SettingsView: View {
                 demoSection
                 devSection
             }
-            .navigationTitle("Einstellungen")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    Button("Done") { dismiss() }
                 }
             }
             .task {
@@ -55,58 +55,86 @@ struct SettingsView: View {
     private var feedbackSection: some View {
         Section {
             Toggle("Vibration", isOn: $session.vibrateOnRep)
-            Toggle("Zahl ansagen", isOn: $session.speakCount)
+            Toggle("Announce count", isOn: $session.speakCount)
             if session.speakCount {
-                Picker("Stimme", selection: $session.voiceIdentifier) {
+                Picker("Voice", selection: voiceSelection) {
                     if let recorded = session.clipVoiceName {
-                        Text("Aufnahme · \(recorded)").tag(Feedback.clipsIdentifier)
+                        Text("Recording · \(recorded)").tag(Feedback.clipsIdentifier)
                     }
-                    Text("Automatisch").tag("")
-                    ForEach(AVSpeechSynthesisVoice.germanVoices, id: \.identifier) {
+                    Text("Automatic").tag("")
+                    ForEach(AVSpeechSynthesisVoice.countVoices, id: \.identifier) {
                         Text(label(for: $0)).tag($0.identifier)
                     }
                 }
-                Button("Probe hören") { session.previewVoice() }
+                Button("Play sample") { session.previewVoice() }
             }
         } header: {
-            Text("Rückmeldung pro Wiederholung")
+            Text("Feedback per repetition")
         } footer: {
             Text(feedbackFooter)
         }
     }
 
+    /// The stored voice, or Automatic when the list has no row for it: a voice picked
+    /// while the app spoke the other language, or recordings this build does not carry.
+    /// A picker whose selection matches no row shows an empty value, and Automatic is
+    /// what the count falls back to in both cases anyway.
+    private var voiceSelection: Binding<String> {
+        Binding {
+            let id = session.voiceIdentifier
+            if id.isEmpty { return id }
+            if id == Feedback.clipsIdentifier { return session.clipVoiceName == nil ? "" : id }
+            let listed = AVSpeechSynthesisVoice(identifier: id)?.language
+                .hasPrefix(AVSpeechSynthesisVoice.countLanguage) ?? false
+            return listed ? id : ""
+        } set: {
+            session.voiceIdentifier = $0
+        }
+    }
+
     /// A voice's name plus whatever distinguishes it from the one above it in the list:
-    /// its quality step, and an accent that is not German, which is otherwise easy to
-    /// pick by accident from a column of first names.
+    /// its quality step, and an accent other than the one the list leads with, which is
+    /// otherwise easy to pick by accident from a column of first names.
     private func label(for voice: AVSpeechSynthesisVoice) -> String {
         var label = voice.name
         switch voice.quality {
-        case .premium: label += " · Premium"
-        case .enhanced: label += " · Erweitert"
+        case .premium: label += " · " + String(localized: "Premium", comment: "Voice quality")
+        case .enhanced: label += " · " + String(localized: "Enhanced", comment: "Voice quality")
         default: break
         }
-        if voice.language != "de-DE" { label += " · \(voice.language)" }
+        if voice.language != AVSpeechSynthesisVoice.countDialect {
+            label += " · \(voice.language)"
+        }
         return label
     }
 
+    /// Whole paragraphs, each translated as one: a sentence assembled from pieces cannot
+    /// be put into another language's word order.
     private var feedbackFooter: String {
-        let feedback = "Mit dem Handy auf dem Stapel liest niemand den Zähler. Die "
-            + "Ansage spielt auch bei stummgeschaltetem Klingelton und mischt sich "
-            + "unter laufende Musik. Beides meldet erst, wenn der Zähler bestätigt "
-            + "hat — etwa eine halbe Sekunde nach der Wiederholung."
+        let feedback = String(localized: """
+            With the phone on the stack, nobody reads the counter. The announcement plays \
+            even with the ringer switched off and mixes in with music that is playing. \
+            Both report only once the counter has confirmed — about half a second after \
+            the repetition.
+            """)
         guard session.speakCount else { return feedback }
-        // No fixed menu path: iOS moved the voices from "Gesprochene Inhalte" to
-        // "Lesen & Sprechen", and a footer that sends someone to a submenu their phone
-        // does not have reads as "this does not work here".
-        let voices = "\n\nAutomatisch nimmt die beste installierte deutsche Stimme. "
-            + "Natürlich klingende sind nicht vorinstalliert: in den iOS-Einstellungen "
-            + "unter Bedienungshilfen eine deutsche Stimme in Premium laden — je nach "
-            + "iOS-Version unter „Gesprochene Inhalte“ oder „Lesen & Sprechen“. Danach "
-            + "steht sie hier zur Wahl."
-        guard session.clipVoiceName != nil else { return feedback + voices }
-        return feedback + "\n\nDie Aufnahme ist mitgeliefert: fertig gesprochene Zahlen "
-            + "bis 50. Sie startet ohne Anlauf und klingt auf jedem Gerät gleich, "
-            + "während eine Stimme erst anspringen muss." + voices
+        // No fixed menu path: iOS moved the voices from "Spoken Content" to
+        // "Read & Speak", and a footer that sends someone to a submenu their phone
+        // does not have reads as "this does not work here". The language is the app's
+        // own: the list above offers the voices that speak it.
+        let voices = String(localized: """
+            Automatic picks the best English voice installed. Natural-sounding ones do not \
+            come preinstalled: in the iOS Settings, download an English voice in Premium \
+            under Accessibility — depending on the iOS version under “Spoken Content” or \
+            “Read & Speak”. After that it is offered here.
+            """)
+        guard session.clipVoiceName != nil else { return feedback + "\n\n" + voices }
+        let clips = String(localized: """
+            The recording comes with the app: the numbers up to 50, spoken in advance. It \
+            starts without a run-up and sounds the same on every device, while a voice has \
+            to spin up first.
+            """)
+        return [feedback, clips, voices].joined(separator: "\n\n")
     }
 
     // MARK: - Export
@@ -115,31 +143,38 @@ struct SettingsView: View {
     private var exportSection: some View {
         Section {
             if store.records.isEmpty {
-                Text("Noch keine Aufnahmen.").foregroundStyle(.secondary)
+                Text("No recordings yet.").foregroundStyle(.secondary)
             } else if let archive {
                 ShareLink(item: archive) {
-                    Label("Alle Aufnahmen teilen", systemImage: "square.and.arrow.up")
+                    Label("Share all recordings", systemImage: "square.and.arrow.up")
                 }
             } else if building {
                 HStack {
                     ProgressView()
-                    Text("Archiv wird gepackt …").foregroundStyle(.secondary)
+                    Text("Packing the archive …").foregroundStyle(.secondary)
                 }
             } else {
-                Text("Archiv konnte nicht gepackt werden.").foregroundStyle(.orange)
+                Text("The archive could not be packed.").foregroundStyle(.orange)
             }
         } header: {
             Text("Export")
         } footer: {
             if store.records.isEmpty {
-                Text("Aufgezeichnete Sätze lassen sich hier als eine Datei an den Mac "
-                     + "geben.")
+                Text("Recorded sets can be handed to the Mac here as a single file.")
             } else {
-                Text("\(store.records.count) Sätze, \(sizeText) — eine ZIP-Datei mit "
-                     + "allen Rohsignalen und einer index.json, die Zählung, Beschreibung, "
-                     + "Tipps und Modus je Satz enthält. Per AirDrop an den Mac.")
+                // The number of sets is its own string so it can take the plural; one
+                // string with two arguments can only vary by one of them.
+                Text("""
+                    \(setsText), \(sizeText) — a ZIP file with every raw signal and an \
+                    index.json holding the count, description, taps and mode of each set. \
+                    AirDrop it to the Mac.
+                    """)
             }
         }
+    }
+
+    private var setsText: String {
+        String(localized: "\(store.records.count) sets")
     }
 
     private var sizeText: String {
@@ -156,28 +191,32 @@ struct SettingsView: View {
             Section {
                 Button(role: .destructive) { confirmingDelete = true } label: {
                     Label {
-                        Text("Alle Aufnahmen löschen")
+                        Text("Delete all recordings")
                     } icon: {
                         // `.destructive` reddens the title but leaves the icon on the
                         // accent colour, which reads as a blue button with red text.
                         Image(systemName: "trash").foregroundStyle(.red)
                     }
                 }
-                .confirmationDialog("Alle \(store.records.count) Sätze löschen?",
+                .confirmationDialog("Delete all \(store.records.count) sets?",
                                     isPresented: $confirmingDelete,
                                     titleVisibility: .visible) {
-                    Button("Endgültig löschen", role: .destructive) { deleteAll() }
-                    Button("Abbrechen", role: .cancel) {}
+                    Button("Delete permanently", role: .destructive) { deleteAll() }
+                    Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("Die Rohsignale sind danach weg und lassen sich nicht "
-                         + "wiederherstellen. Erst teilen, dann löschen.")
+                    Text("""
+                        The raw signals are gone afterwards and cannot be restored. Share \
+                        first, then delete.
+                        """)
                 }
             } header: {
-                Text("Aufräumen")
+                Text("Clean up")
             } footer: {
-                Text("Löscht alle \(store.records.count) Sätze samt Rohsignalen "
-                     + "vom Gerät. Nach einer Messreihe ist das ein Tap statt fünfzig "
-                     + "Wischern im Verlauf.")
+                Text("""
+                    Deletes all \(store.records.count) sets and their raw signals from the \
+                    device. After a test series that is one tap instead of fifty swipes in \
+                    the history.
+                    """)
             }
         }
     }
@@ -195,7 +234,7 @@ struct SettingsView: View {
     private var watchSection: some View {
         Section {
             LabeledContent("Status", value: session.watchStatus)
-            Button("Verbindung prüfen") { session.refreshWatchLink() }
+            Button("Check connection") { session.refreshWatchLink() }
         } header: {
             Text("Apple Watch")
         }
@@ -207,29 +246,32 @@ struct SettingsView: View {
 
     private var devSection: some View {
         Section {
-            Toggle("Entwicklermodus", isOn: $session.devMode)
+            Toggle("Developer mode", isOn: $session.devMode)
         } header: {
-            Text("Entwicklermodus")
+            Text("Developer mode")
         } footer: {
-            Text("Schaltet den Messmodus frei: zwei Tippflächen, mit denen du jede "
-                 + "Wiederholung von Hand mitmarkierst, dazu Abtastrate und "
-                 + "Phasendauern unter dem Zähler. Das dient dazu, den Zähler zu "
-                 + "prüfen — zum Training brauchst du nichts davon.")
+            Text("""
+                Unlocks measurement mode: two tap areas for marking every repetition by \
+                hand, plus the sampling rate and the phase durations under the counter. It \
+                is there to check the counter — for training you need none of it.
+                """)
         }
     }
 
     private var demoSection: some View {
         Section {
-            Button("Demo-Satz abspielen") {
+            Button("Play demo set") {
                 dismiss()
                 session.runDemo()
             }
         } header: {
             Text("Demo")
         } footer: {
-            Text("Spielt ein aufgezeichnetes Signal ab, ohne den Sensor. Enthält absichtlich "
-                 + "ein Hochnehmen am Anfang und eine halbe Wiederholung am Ende — beide "
-                 + "zählt die veröffentlichte Methode mit.")
+            Text("""
+                Plays back a recorded signal without the sensor. It deliberately starts with \
+                the weight being picked up and ends on a half repetition — the published \
+                method counts both.
+                """)
         }
     }
 }

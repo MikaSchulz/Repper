@@ -43,6 +43,15 @@ enum WristRecordingFile {
     }
 
     /// Machines to pick from after a recording — short enough to tap through on a watch.
+    /// Stored in the recording by these English names, whatever language the watch is
+    /// set to, so the files and the scripts reading them see one name per machine.
+    /// Recordings made before this carry "Rudern" and "Sonstige" and keep them.
     static let machines = ["Chest Press", "Lat Pulldown", "Leg Press", "Leg Curl",
-                           "Leg Extension", "Rudern", "Butterfly", "Curl", "Sonstige"]
+                           "Leg Extension", "Seated Row", "Butterfly", "Curl", "Other"]
+
+    /// A stored machine name in the reader's language. Looked up at run time, since the
+    /// name comes out of a file; the catalog carries these entries by hand.
+    static func displayName(_ machine: String) -> String {
+        Bundle.main.localizedString(forKey: machine, value: machine, table: nil)
+    }
 }

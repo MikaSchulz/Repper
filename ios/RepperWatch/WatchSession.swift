@@ -16,9 +16,9 @@ enum WatchMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .mirror: return "Handy zählt"
-        case .standalone: return "Uhr auf Block"
-        case .record: return "Aufnahme"
+        case .mirror: return String(localized: "Phone counts")
+        case .standalone: return String(localized: "Watch on stack")
+        case .record: return String(localized: "Record")
         }
     }
 
@@ -216,7 +216,7 @@ final class WatchSession: WatchLink {
         count = 0
         lastCount = 0
         isRunning = true
-        message = "Demo (kein Sensor)"
+        message = String(localized: "Demo (no sensor)")
         let samples = DemoSignal.set()
         demoTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -231,7 +231,7 @@ final class WatchSession: WatchLink {
             }
             self.refresh()
             self.isRunning = false
-            self.message = "Demo: erwartet 10"
+            self.message = String(localized: "Demo: expected 10")
         }
     }
 
@@ -297,7 +297,7 @@ final class WatchSession: WatchLink {
         recordedSamples = samples.count
         recordedSeconds = samples.last?.t ?? 0
         guard samples.count > 100 else {
-            message = "Zu kurz — nichts gespeichert"
+            message = String(localized: "Too short — nothing saved")
             samples.removeAll()
             return
         }
@@ -327,14 +327,14 @@ final class WatchSession: WatchLink {
             let sidecar = url.appendingPathExtension("meta")
             try JSONSerialization.data(withJSONObject: metadata).write(to: sidecar)
         } catch {
-            message = "Schreiben fehlgeschlagen: \(error.localizedDescription)"
+            message = String(localized: "Writing failed: \(error.localizedDescription)")
             return
         }
         pendingRecording = nil
         self.samples.removeAll()
         marks.removeAll()
         bottoms.removeAll()
-        message = "Gespeichert — wird ans Handy übertragen"
+        message = String(localized: "Saved — sending to the phone")
         sendQueued()
     }
 
@@ -356,25 +356,26 @@ final class WatchSession: WatchLink {
 
     override func finishedTransfer(_ url: URL, error: Error?) {
         guard error == nil else {
-            message = "Übertragung fehlgeschlagen — bleibt gespeichert"
+            message = String(localized: "Transfer failed — the recording stays saved")
             return
         }
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(at: url.appendingPathExtension("meta"))
         pendingTransfers = max(0, pendingTransfers - 1)
-        message = pendingTransfers == 0 ? "An Handy übertragen"
-                                        : "\(pendingTransfers) Aufnahmen noch offen"
+        message = pendingTransfers == 0
+            ? String(localized: "Sent to the phone")
+            : String(localized: "\(pendingTransfers) recordings still pending")
     }
 
     func discardPendingRecording() {
         pendingRecording = nil
         samples.removeAll()
-        message = "Aufnahme verworfen"
+        message = String(localized: "Recording discarded")
     }
 
     /// Simulator fallback: a synthetic curl so the transfer path can be exercised.
     private func recordSynthetic() {
-        message = "Kein Sensor — synthetische Aufnahme"
+        message = String(localized: "No sensor — synthetic recording")
         var out: [WristSample] = []
         let fs = 100.0
         var clock = 0.0
@@ -413,7 +414,7 @@ final class WatchSession: WatchLink {
             session.startActivity(with: Date())
             workout = session
         } catch {
-            message = "Workout-Session nicht möglich: \(error.localizedDescription)"
+            message = String(localized: "Workout session not possible: \(error.localizedDescription)")
         }
     }
 

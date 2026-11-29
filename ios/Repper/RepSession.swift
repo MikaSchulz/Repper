@@ -175,9 +175,11 @@ final class RepSession: ObservableObject {
         speakCount = UserDefaults.standard.bool(forKey: Self.speakKey)
         // The recordings are the better default: they play instantly and sound the same
         // on every phone, where a system voice is compact unless its owner went and
-        // downloaded a better one.
+        // downloaded a better one. A Release build carries none (the system voices they
+        // are made with are not licensed for distribution), and there the default is
+        // the best system voice, which the settings list has a row for.
         voiceIdentifier = UserDefaults.standard.string(forKey: Self.voiceKey)
-            ?? Feedback.clipsIdentifier
+            ?? (feedback.clipVoiceName != nil ? Feedback.clipsIdentifier : "")
         feedback.vibrate = vibrateOnRep
         feedback.speak = speakCount
         feedback.voiceIdentifier = voiceIdentifier
@@ -222,7 +224,8 @@ final class RepSession: ObservableObject {
             manualBottoms: metadata[WristRecordingFile.Key.bottoms] as? [Double] ?? []
         )
         store.importFile(at: url, record: record)
-        message = "Aufnahme von der Uhr empfangen: \(record.machine ?? "—")"
+        let machine = record.machine.map(WristRecordingFile.displayName) ?? "—"
+        message = String(localized: "Recording received from the watch: \(machine)")
     }
 
     /// Re-checks the watch link. The counterpart app may have launched after this one.
@@ -322,7 +325,9 @@ final class RepSession: ObservableObject {
 
     private func beginRecording() {
         guard motion.isAccelerometerAvailable else {
-            message = "Kein Beschleunigungssensor verfügbar (Simulator?). Demo-Knopf nutzen."
+            message = String(localized: """
+                No accelerometer available (simulator?). Use the demo button.
+                """)
             return
         }
         archiveIfNeeded()          // a previous set must not be overwritten silently
@@ -527,7 +532,7 @@ final class RepSession: ObservableObject {
             purpose: purpose
         )
         store.add(record, samples: recorded)
-        message = "Satz gespeichert: \(record.count) Wdh."
+        message = String(localized: "Set saved: \(record.count) reps")
     }
 
     // MARK: - Demo
@@ -537,7 +542,7 @@ final class RepSession: ObservableObject {
     /// freezing the UI — in a Debug build the analysis passes take a few seconds.
     func runDemo() {
         reset()
-        message = "Demo läuft …"
+        message = String(localized: "Demo running …")
         archived = false
         let samples = DemoSignal.set()
         demoTask = Task { @MainActor [weak self] in
@@ -553,7 +558,9 @@ final class RepSession: ObservableObject {
             }
             self.refresh()
             self.archiveIfNeeded()
-            self.message = "Demo: Hochnehmen + 10 volle + 2 halbe — erwartet: 10"
+            self.message = String(localized: """
+                Demo: pick-up + 10 full + 2 half — expected: 10
+                """)
         }
     }
 }

@@ -1,0 +1,1533 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ s visible" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s sichtbar"
+          }
+        }
+      }
+    },
+    "%@ s · %lld samples" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s · %lld Samples"
+          }
+        }
+      }
+    },
+    "%@ s · %lld samples · %@ Hz" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s · %lld Samples · %@ Hz"
+          }
+        }
+      }
+    },
+    "%@, %@ — a ZIP file with every raw signal and an index.json holding the count, description, taps and mode of each set. AirDrop it to the Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@ — eine ZIP-Datei mit allen Rohsignalen und einer index.json, die Zählung, Beschreibung, Tipps und Modus je Satz enthält. Per AirDrop an den Mac."
+          }
+        }
+      }
+    },
+    "%lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld"
+          }
+        }
+      }
+    },
+    "%lld bottom" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld unten"
+          }
+        }
+      }
+    },
+    "%lld recordings still pending" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufnahme noch offen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufnahmen noch offen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recording still pending"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recordings still pending"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld recordings waiting for the phone" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufnahme wartet aufs Handy"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufnahmen warten aufs Handy"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recording waiting for the phone"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recordings waiting for the phone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Satz"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sätze"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld top" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld oben"
+          }
+        }
+      }
+    },
+    "%lld× tapped" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× getippt"
+          }
+        }
+      }
+    },
+    "Actual" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tatsächlich"
+          }
+        }
+      }
+    },
+    "Analysing the signal …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signal wird ausgewertet …"
+          }
+        }
+      }
+    },
+    "Announce count" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahl ansagen"
+          }
+        }
+      }
+    },
+    "Apple Watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        }
+      }
+    },
+    "Automatic picks the best English voice installed. Natural-sounding ones do not come preinstalled: in the iOS Settings, download an English voice in Premium under Accessibility — depending on the iOS version under “Spoken Content” or “Read & Speak”. After that it is offered here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch nimmt die beste installierte deutsche Stimme. Natürlich klingende sind nicht vorinstalliert: in den iOS-Einstellungen unter Bedienungshilfen eine deutsche Stimme in Premium laden — je nach iOS-Version unter „Gesprochene Inhalte“ oder „Lesen & Sprechen“. Danach steht sie hier zur Wahl."
+          }
+        }
+      }
+    },
+    "BOTTOM" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UNTEN"
+          }
+        }
+      }
+    },
+    "Bottom · %@ s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unten · %@ s"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        }
+      }
+    },
+    "Check connection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung prüfen"
+          }
+        }
+      }
+    },
+    "Clean up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufräumen"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leeren"
+          }
+        }
+      }
+    },
+    "Delete all %lld sets?" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Den einen Satz löschen?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Alle %lld Sätze löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete the one set?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete all %lld sets?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete all recordings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Aufnahmen löschen"
+          }
+        }
+      }
+    },
+    "Delete permanently" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endgültig löschen"
+          }
+        }
+      }
+    },
+    "Deletes all %lld sets and their raw signals from the device. After a test series that is one tap instead of fifty swipes in the history." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Löscht den einen Satz samt Rohsignal vom Gerät. Nach einer Messreihe ist das ein Tap statt fünfzig Wischern im Verlauf."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Löscht alle %lld Sätze samt Rohsignalen vom Gerät. Nach einer Messreihe ist das ein Tap statt fünfzig Wischern im Verlauf."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deletes the one set and its raw signal from the device. After a test series that is one tap instead of fifty swipes in the history."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deletes all %lld sets and their raw signals from the device. After a test series that is one tap instead of fifty swipes in the history."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Demo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo"
+          }
+        }
+      }
+    },
+    "Demo (no sensor)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo (kein Sensor)"
+          }
+        }
+      }
+    },
+    "Demo running …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo läuft …"
+          }
+        }
+      }
+    },
+    "Demo: expected 10" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo: erwartet 10"
+          }
+        }
+      }
+    },
+    "Demo: pick-up + 10 full + 2 half — expected: 10" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo: Hochnehmen + 10 volle + 2 halbe — erwartet: 10"
+          }
+        }
+      }
+    },
+    "Developer mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwicklermodus"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        }
+      }
+    },
+    "Dragging in the middle moves the view, pinching zooms. You grab a mark by its handle at the top or bottom; straying towards the middle while dragging slows it down, to as little as a twelfth. A tap sets a new one — a top in the upper half, a bottom in the lower." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Mitte ziehen verschiebt die Ansicht, Auf- und Zuziehen zoomt. Eine Marke fasst du an ihrem Knopf oben oder unten an; dabei zur Mitte ausweichen macht sie langsamer, bis auf ein Zwölftel. Tippen setzt eine neue — oben in der oberen Hälfte, unten in der unteren."
+          }
+        }
+      }
+    },
+    "Duration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauer"
+          }
+        }
+      }
+    },
+    "Enhanced" : {
+      "comment" : "Voice quality",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert"
+          }
+        }
+      }
+    },
+    "Exercise" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
+    "Export all" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle exportieren"
+          }
+        }
+      }
+    },
+    "Feedback per repetition" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rückmeldung pro Wiederholung"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf"
+          }
+        }
+      }
+    },
+    "How did you move? (e.g. phone flat, arm at 90°)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie bewegt? (z. B. Handy flach, Arm 90°)"
+          }
+        }
+      }
+    },
+    "Machine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maschine"
+          }
+        }
+      }
+    },
+    "Measurement" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messung"
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modus"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        }
+      }
+    },
+    "Name the exercise" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung benennen"
+          }
+        }
+      }
+    },
+    "Name the test series" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messreihe benennen"
+          }
+        }
+      }
+    },
+    "No accelerometer available (simulator?). Use the demo button." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Beschleunigungssensor verfügbar (Simulator?). Demo-Knopf nutzen."
+          }
+        }
+      }
+    },
+    "No recordings yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Aufnahmen."
+          }
+        }
+      }
+    },
+    "No sensor — synthetic recording" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Sensor — synthetische Aufnahme"
+          }
+        }
+      }
+    },
+    "No sets yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Sätze"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "comment" : "Watch machine name: none of the listed machines",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonstige"
+          }
+        }
+      }
+    },
+    "Packing the archive …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiv wird gepackt …"
+          }
+        }
+      }
+    },
+    "Phone counts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handy zählt"
+          }
+        }
+      }
+    },
+    "Play demo set" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo-Satz abspielen"
+          }
+        }
+      }
+    },
+    "Play sample" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probe hören"
+          }
+        }
+      }
+    },
+    "Plays back a recorded signal without the sensor. It deliberately starts with the weight being picked up and ends on a half repetition — the published method counts both." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt ein aufgezeichnetes Signal ab, ohne den Sensor. Enthält absichtlich ein Hochnehmen am Anfang und eine halbe Wiederholung am Ende — beide zählt die veröffentlichte Methode mit."
+          }
+        }
+      }
+    },
+    "Premium" : {
+      "comment" : "Voice quality",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premium"
+          }
+        }
+      }
+    },
+    "READY" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BEREIT"
+          }
+        }
+      }
+    },
+    "Rate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate"
+          }
+        }
+      }
+    },
+    "Raw recording with orientation — analysed on the computer, not counted here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rohaufnahme mit Lage — wird am Rechner ausgewertet, nicht hier gezählt."
+          }
+        }
+      }
+    },
+    "Record" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme"
+          }
+        }
+      }
+    },
+    "Recorded sets can be handed to the Mac here as a single file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgezeichnete Sätze lassen sich hier als eine Datei an den Mac geben."
+          }
+        }
+      }
+    },
+    "Recorded sets land here on their own — even if you press Reset afterwards." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgezeichnete Sätze landen hier automatisch — auch wenn du danach Reset drückst."
+          }
+        }
+      }
+    },
+    "Recording discarded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme verworfen"
+          }
+        }
+      }
+    },
+    "Recording done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme fertig"
+          }
+        }
+      }
+    },
+    "Recording received from the watch: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme von der Uhr empfangen: %@"
+          }
+        }
+      }
+    },
+    "Recording · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme · %@"
+          }
+        }
+      }
+    },
+    "Repetitions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederholungen"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        }
+      }
+    },
+    "STARTING IN" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "START IN"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichern"
+          }
+        }
+      }
+    },
+    "Saved — sending to the phone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert — wird ans Handy übertragen"
+          }
+        }
+      }
+    },
+    "Seated Row" : {
+      "comment" : "Watch machine name, stored in English in recordings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rudern"
+          }
+        }
+      }
+    },
+    "Send to phone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Handy senden"
+          }
+        }
+      }
+    },
+    "Sent to the phone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Handy übertragen"
+          }
+        }
+      }
+    },
+    "Set saved: %lld reps" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Satz gespeichert: %lld Wdh."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Satz gespeichert: %lld Wdh."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Set saved: %lld rep"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Set saved: %lld reps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
+          }
+        }
+      }
+    },
+    "Share all recordings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Aufnahmen teilen"
+          }
+        }
+      }
+    },
+    "Shifting all is on: dragging in the middle moves every mark together along the time axis, and straying towards the middle makes it finer. Single marks can still be grabbed by their handle." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle verschieben ist an: Ziehen in der Mitte schiebt sämtliche Marken gemeinsam über die Zeitachse, zur Mitte ausweichen macht es feiner. Einzelne Marken lassen sich weiterhin an ihrem Knopf anfassen."
+          }
+        }
+      }
+    },
+    "Stamped onto every set until you change it. Describe how the phone lies and how you move." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird auf jeden Satz gestempelt, bis du sie änderst. Beschreib, wie das Handy liegt und wie du dich bewegst."
+          }
+        }
+      }
+    },
+    "Stamped onto every set until you change it. The exercise and the weight are enough to place the set in your training later." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird auf jeden Satz gestempelt, bis du sie änderst. Übung und Gewicht reichen, um den Satz später dem Training zuzuordnen."
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        }
+      }
+    },
+    "Start · %llds" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start · %llds"
+          }
+        }
+      }
+    },
+    "Status" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        }
+      }
+    },
+    "TOP" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OBEN"
+          }
+        }
+      }
+    },
+    "Test series" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messreihe"
+          }
+        }
+      }
+    },
+    "The archive could not be packed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiv konnte nicht gepackt werden."
+          }
+        }
+      }
+    },
+    "The raw signal cannot be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rohsignal nicht lesbar."
+          }
+        }
+      }
+    },
+    "The raw signals are gone afterwards and cannot be restored. Share first, then delete." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Rohsignale sind danach weg und lassen sich nicht wiederherstellen. Erst teilen, dann löschen."
+          }
+        }
+      }
+    },
+    "The recording comes with the app: the numbers up to 50, spoken in advance. It starts without a run-up and sounds the same on every device, while a voice has to spin up first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme ist mitgeliefert: fertig gesprochene Zahlen bis 50. Sie startet ohne Anlauf und klingt auf jedem Gerät gleich, während eine Stimme erst anspringen muss."
+          }
+        }
+      }
+    },
+    "Timer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer"
+          }
+        }
+      }
+    },
+    "Too short — nothing saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu kurz — nichts gespeichert"
+          }
+        }
+      }
+    },
+    "Top · %@ s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oben · %@ s"
+          }
+        }
+      }
+    },
+    "Training" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "Transfer failed — the recording stays saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragung fehlgeschlagen — bleibt gespeichert"
+          }
+        }
+      }
+    },
+    "Travel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hub"
+          }
+        }
+      }
+    },
+    "Travel ±%@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hub ±%@"
+          }
+        }
+      }
+    },
+    "Unlocks measurement mode: two tap areas for marking every repetition by hand, plus the sampling rate and the phase durations under the counter. It is there to check the counter — for training you need none of it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet den Messmodus frei: zwei Tippflächen, mit denen du jede Wiederholung von Hand mitmarkierst, dazu Abtastrate und Phasendauern unter dem Zähler. Das dient dazu, den Zähler zu prüfen — zum Training brauchst du nichts davon."
+          }
+        }
+      }
+    },
+    "Vibration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vibration"
+          }
+        }
+      }
+    },
+    "Voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme"
+          }
+        }
+      }
+    },
+    "Watch on stack" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uhr auf Block"
+          }
+        }
+      }
+    },
+    "WatchConnectivity not supported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WatchConnectivity nicht unterstützt"
+          }
+        }
+      }
+    },
+    "Which exercise? (e.g. Lat Pulldown 60 kg)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Übung? (z. B. Lat Pulldown 60 kg)"
+          }
+        }
+      }
+    },
+    "With the phone on the stack, nobody reads the counter. The announcement plays even with the ringer switched off and mixes in with music that is playing. Both report only once the counter has confirmed — about half a second after the repetition." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem Handy auf dem Stapel liest niemand den Zähler. Die Ansage spielt auch bei stummgeschaltetem Klingelton und mischt sich unter laufende Musik. Beides meldet erst, wenn der Zähler bestätigt hat — etwa eine halbe Sekunde nach der Wiederholung."
+          }
+        }
+      }
+    },
+    "Workout session not possible: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout-Session nicht möglich: %@"
+          }
+        }
+      }
+    },
+    "Wrist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handgelenk"
+          }
+        }
+      }
+    },
+    "Writing failed: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreiben fehlgeschlagen: %@"
+          }
+        }
+      }
+    },
+    "active" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aktiv"
+          }
+        }
+      }
+    },
+    "all" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alle"
+          }
+        }
+      }
+    },
+    "app missing on phone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App fehlt auf Handy"
+          }
+        }
+      }
+    },
+    "app missing on watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App fehlt auf Uhr"
+          }
+        }
+      }
+    },
+    "app on phone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App auf Handy"
+          }
+        }
+      }
+    },
+    "app on watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App auf Uhr"
+          }
+        }
+      }
+    },
+    "bottom" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unten"
+          }
+        }
+      }
+    },
+    "con / ecc" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "con / ecc"
+          }
+        }
+      }
+    },
+    "counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gezählt"
+          }
+        }
+      }
+    },
+    "e.g. Lat Pulldown 60 kg" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Lat Pulldown 60 kg"
+          }
+        }
+      }
+    },
+    "e.g. phone flat on the stack, slow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Handy flach auf Stack, langsam"
+          }
+        }
+      }
+    },
+    "fine ×%@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fein ×%@"
+          }
+        }
+      }
+    },
+    "inactive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inaktiv"
+          }
+        }
+      }
+    },
+    "no watch paired" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Uhr gekoppelt"
+          }
+        }
+      }
+    },
+    "not activated" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht aktiviert"
+          }
+        }
+      }
+    },
+    "not reachable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht erreichbar"
+          }
+        }
+      }
+    },
+    "off" : {
+      "comment" : "Start timer: no delay",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aus"
+          }
+        }
+      }
+    },
+    "paired" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gekoppelt"
+          }
+        }
+      }
+    },
+    "reachable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "erreichbar"
+          }
+        }
+      }
+    },
+    "records orientation + acceleration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zeichnet Lage + Beschleunigung auf"
+          }
+        }
+      }
+    },
+    "top" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "oben"
+          }
+        }
+      }
+    },
+    "“Actual” follows the top marks." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Tatsächlich“ folgt den oberen Marken."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

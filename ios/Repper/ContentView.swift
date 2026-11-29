@@ -28,21 +28,26 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showHistory) { HistoryView(store: session.store) }
         .sheet(isPresented: $showSettings) { SettingsView(session: session) }
-        .alert(session.isMeasuring ? "Messreihe" : "Übung",
+        .alert(session.isMeasuring ? Text("Test series") : Text("Exercise"),
                isPresented: $showLabelEditor) {
-            TextField(session.isMeasuring ? "z. B. Handy flach auf Stack, langsam"
-                                          : "z. B. Lat Pulldown 60 kg",
+            TextField(session.isMeasuring ? "e.g. phone flat on the stack, slow"
+                                          : "e.g. Lat Pulldown 60 kg",
                       text: $labelDraft)
-            Button("Sichern") { session.activeLabel = labelDraft }
-            Button("Leeren", role: .destructive) { session.activeLabel = "" }
-            Button("Abbrechen", role: .cancel) { }
+            Button("Save") { session.activeLabel = labelDraft }
+            Button("Clear", role: .destructive) { session.activeLabel = "" }
+            Button("Cancel", role: .cancel) { }
         } message: {
-            Text(session.isMeasuring
-                 ? "Wird auf jeden Satz gestempelt, bis du sie änderst. "
-                   + "Beschreib, wie das Handy liegt und wie du dich bewegst."
-                 : "Wird auf jeden Satz gestempelt, bis du sie änderst. "
-                   + "Übung und Gewicht reichen, um den Satz später dem Training "
-                   + "zuzuordnen.")
+            // One literal per message, not pieces joined with `+`: a concatenation is a
+            // plain String, and Text shows a String as it is, untranslated.
+            session.isMeasuring
+                ? Text("""
+                    Stamped onto every set until you change it. Describe how the phone \
+                    lies and how you move.
+                    """)
+                : Text("""
+                    Stamped onto every set until you change it. The exercise and the \
+                    weight are enough to place the set in your training later.
+                    """)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { session.refreshWatchLink() }
@@ -116,10 +121,10 @@ struct ContentView: View {
             .overlay {
                 if session.isMeasuring {
                     VStack(spacing: 0) {
-                        tapZone("OBEN", "arrow.up.to.line", .blue, .bottom) {
+                        tapZone("TOP", "arrow.up.to.line", .blue, .bottom) {
                             session.mark(.top)
                         }
-                        tapZone("UNTEN", "arrow.down.to.line", .orange, .top) {
+                        tapZone("BOTTOM", "arrow.down.to.line", .orange, .top) {
                             session.mark(.bottom)
                         }
                     }
@@ -127,7 +132,7 @@ struct ContentView: View {
             }
     }
 
-    private func tapZone(_ title: String, _ symbol: String, _ tint: Color,
+    private func tapZone(_ title: LocalizedStringKey, _ symbol: String, _ tint: Color,
                          _ edge: Alignment, _ action: @escaping () -> Void) -> some View {
         Rectangle()
             .fill(tint.opacity(session.isRunning ? 0.10 : 0.04))
@@ -149,7 +154,7 @@ struct ContentView: View {
                     .font(.system(size: size, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.orange)
-                Text("START IN").font(.caption2).tracking(2).foregroundStyle(.secondary)
+                Text("STARTING IN").font(.caption2).tracking(2).foregroundStyle(.secondary)
             } else {
                 // No live phase label under the count: whether this moment is the way
                 // up or the way down is something the lifter knows better than the
@@ -167,11 +172,12 @@ struct ContentView: View {
     /// Names the upper tap zone. The boundary between the two has to be readable at a
     /// glance mid-set, without looking properly.
     private var zoneHint: some View {
-        zoneLabel("OBEN", "arrow.up.to.line", .blue)
+        zoneLabel("TOP", "arrow.up.to.line", .blue)
             .padding(.bottom, 6)
     }
 
-    private func zoneLabel(_ title: String, _ symbol: String, _ tint: Color) -> some View {
+    private func zoneLabel(_ title: LocalizedStringKey, _ symbol: String,
+                           _ tint: Color) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
             Text(title).tracking(3)
@@ -201,12 +207,12 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("\(session.manualMarks.count) oben")
+                Text("\(session.manualMarks.count) top")
                     .font(.caption2).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.blue.opacity(0.25))
                     .clipShape(Capsule())
-                Text("\(session.manualBottoms.count) unten")
+                Text("\(session.manualBottoms.count) bottom")
                     .font(.caption2).monospacedDigit()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.orange.opacity(0.25))
@@ -244,30 +250,31 @@ struct ContentView: View {
 
     private var rateItem: some View {
         statItem(session.measuredRate > 0
-                 ? String(format: "%.0f Hz", session.measuredRate) : "—", "Rate")
+                 ? "\(session.measuredRate.fixed(0)) Hz" : "—", String(localized: "Rate"))
     }
 
     private var durationItem: some View {
-        statItem(String(format: "%.0f s", session.duration), "Dauer")
+        statItem("\(session.duration.fixed(0)) s", String(localized: "Duration"))
     }
 
     private var travelItem: some View { statItem(travelText, travelLabel) }
 
-    private var phaseItem: some View { statItem(phaseText, "con / ecc") }
+    private var phaseItem: some View { statItem(phaseText, String(localized: "con / ecc")) }
 
     private var travelText: String {
         guard let m = session.medianTravel else { return "—" }
-        return String(format: "%.0f cm", m * 100)
+        return "\((m * 100).fixed(0)) cm"
     }
 
     /// The spread rides on the label line rather than taking a column of its own: on
     /// its own a percentage says nothing, next to the distance it says whether the set
     /// held its range or shortened as it went.
     private var travelLabel: String {
-        guard let spread = session.travelSpread else { return "Hub" }
-        return String(format: "Hub ±%.0f %%", spread * 100)
+        guard let spread = session.travelSpread else { return String(localized: "Travel") }
+        return String(localized: "Travel ±\(spread.percent)")
     }
 
+    /// Both arguments arrive translated and formatted, so they are shown as they are.
     private func statItem(_ value: String, _ label: String) -> some View {
         VStack(spacing: 1) {
             Text(value).monospacedDigit().foregroundStyle(.primary)
@@ -278,7 +285,7 @@ struct ContentView: View {
 
     private var phaseText: String {
         guard let c = session.medianCon, let e = session.medianEcc else { return "—" }
-        return String(format: "%.1f / %.1f", c, e)
+        return "\(c.fixed(1)) / \(e.fixed(1))"
     }
 
     // MARK: - Controls
@@ -297,22 +304,24 @@ struct ContentView: View {
     }
 
     private var timerButton: some View {
-        smallButton("Timer", session.startDelay == 0 ? "aus" : "\(session.startDelay)s") {
+        smallButton("Timer", session.startDelay == 0
+                    ? String(localized: "off", comment: "Start timer: no delay")
+                    : "\(session.startDelay)s") {
             session.startDelay = nextDelay(after: session.startDelay)
         }
     }
     private var historyButton: some View {
-        smallButton("Verlauf", "\(session.store.records.count)") { showHistory = true }
+        smallButton("History", "\(session.store.records.count)") { showHistory = true }
     }
     private var resetButton: some View { smallButton("Reset", nil) { session.reset() } }
-    private var moreButton: some View { smallButton("Mehr", nil) { showSettings = true } }
+    private var moreButton: some View { smallButton("More", nil) { showSettings = true } }
 
     /// Training counts and nothing else. Measurement adds the tap zones and marks the
     /// set as reference data in the history. Both modes carry a label.
     private var modePicker: some View {
-        Picker("Modus", selection: $session.isMeasuring) {
+        Picker("Mode", selection: $session.isMeasuring) {
             Text("Training").tag(false)
-            Text("Messung").tag(true)
+            Text("Measurement").tag(true)
         }
         .pickerStyle(.segmented)
         .disabled(session.isRunning || session.countdown != nil)
@@ -334,7 +343,8 @@ struct ContentView: View {
                       ? "tag" : "tag.fill")
                     .font(.caption2)
                 Text(session.activeLabel.isEmpty
-                     ? (session.isMeasuring ? "Messreihe benennen" : "Übung benennen")
+                     ? (session.isMeasuring ? String(localized: "Name the test series")
+                                            : String(localized: "Name the exercise"))
                      : session.activeLabel)
                     .font(.caption)
                     .lineLimit(1)
@@ -357,12 +367,12 @@ struct ContentView: View {
         return steps[(i + 1) % steps.count]
     }
 
-    private func smallButton(_ title: String, _ detail: String?,
+    private func smallButton(_ title: LocalizedStringKey, _ detail: String?,
                              action: @escaping () -> Void) -> some View {
         Button(action: action) { controlLabel(title, detail) }.buttonStyle(.plain)
     }
 
-    private func controlLabel(_ title: String, _ detail: String?) -> some View {
+    private func controlLabel(_ title: LocalizedStringKey, _ detail: String?) -> some View {
         VStack(spacing: 1) {
             Text(title).font(.caption2)
             if let detail { Text(detail).font(.caption2).foregroundStyle(.secondary) }
@@ -397,9 +407,10 @@ struct ContentView: View {
     }
 
     private var startTitle: String {
-        if session.countdown != nil { return "Abbrechen" }
-        if session.isRunning { return "Stop" }
-        return session.startDelay > 0 ? "Start · \(session.startDelay)s" : "Start"
+        if session.countdown != nil { return String(localized: "Cancel") }
+        if session.isRunning { return String(localized: "Stop") }
+        return session.startDelay > 0 ? String(localized: "Start · \(session.startDelay)s")
+                                      : String(localized: "Start")
     }
 
     private var startColor: Color {

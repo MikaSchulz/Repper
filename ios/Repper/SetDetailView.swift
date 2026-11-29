@@ -71,10 +71,10 @@ struct SetDetailView: View {
             let landscape = outer.size.width > outer.size.height
             VStack(spacing: 10) {
                 if loading {
-                    ProgressView("Signal wird ausgewertet …")
+                    ProgressView("Analysing the signal …")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if analysis == nil {
-                    Text("Rohsignal nicht lesbar.")
+                    Text("The raw signal cannot be read.")
                         .foregroundStyle(.orange)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -428,22 +428,22 @@ struct SetDetailView: View {
 
     private var legend: some View {
         HStack(spacing: 12) {
-            dot(.red, "gezählt")
-            dot(.blue, "oben")
-            dot(.orange, "unten")
+            dot(.red, "counted")
+            dot(.blue, "top")
+            dot(.orange, "bottom")
             Spacer()
             if case .shiftAll = grab {
-                Text(String(format: "%+.2f s", shiftBy))
+                Text(verbatim: "\(shiftBy.signed(2)) s")
                     .foregroundStyle(.yellow).monospacedDigit()
             } else if gain < 1 {
-                Text(String(format: "fein ×%.2f", gain))
+                Text("fine ×\(gain.fixed(2))")
                     .foregroundStyle(.yellow).monospacedDigit()
             } else if zoom > 1 {
-                Text(String(format: "%.0f s sichtbar", visibleSpan))
+                Text("\(visibleSpan.fixed(0)) s visible")
                     .foregroundStyle(.secondary).monospacedDigit()
             }
             Button { shiftMode.toggle() } label: {
-                Label("alle", systemImage: "arrow.left.and.right")
+                Label("all", systemImage: "arrow.left.and.right")
                     .font(.caption2)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(shiftMode ? Color.yellow.opacity(0.25)
@@ -457,7 +457,7 @@ struct SetDetailView: View {
         .font(.caption2)
     }
 
-    private func dot(_ color: Color, _ label: String) -> some View {
+    private func dot(_ color: Color, _ label: LocalizedStringKey) -> some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(label).foregroundStyle(.secondary)
@@ -468,12 +468,12 @@ struct SetDetailView: View {
     private var editor: some View {
         if let mark = selected, let time = timeOf(mark) {
             HStack(spacing: 8) {
-                Text("\(mark.isTop ? "Oben" : "Unten") · \(String(format: "%.2f s", time))")
+                (mark.isTop ? Text("Top · \(time.fixed(2)) s")
+                            : Text("Bottom · \(time.fixed(2)) s"))
                     .font(.subheadline.weight(.semibold)).monospacedDigit()
                     .frame(minWidth: 112, alignment: .leading)
-                // Finer steps once zoomed in, where that precision is visible anyway.
-                Button { nudge(zoom > 4 ? -0.01 : -0.05) } label: { step(zoom > 4 ? "−0,01" : "−0,05") }
-                Button { nudge(zoom > 4 ? 0.01 : 0.05) } label: { step(zoom > 4 ? "+0,01" : "+0,05") }
+                Button { nudge(-nudgeStep) } label: { step("−" + nudgeStep.fixed(2)) }
+                Button { nudge(nudgeStep) } label: { step("+" + nudgeStep.fixed(2)) }
                 Spacer()
                 Button(role: .destructive) { deleteSelected() } label: {
                     Image(systemName: "trash")
@@ -484,19 +484,27 @@ struct SetDetailView: View {
             .background(Color.white.opacity(0.06))
             .clipShape(RoundedRectangle(cornerRadius: 10))
         } else {
-            Text(shiftMode
-                 ? "Alle verschieben ist an: Ziehen in der Mitte schiebt sämtliche Marken "
-                   + "gemeinsam über die Zeitachse, zur Mitte ausweichen macht es feiner. "
-                   + "Einzelne Marken lassen sich weiterhin an ihrem Knopf anfassen."
-                 : "In der Mitte ziehen verschiebt die Ansicht, Auf- und Zuziehen zoomt. "
-                 + "Eine Marke fasst du an ihrem Knopf oben oder unten an; dabei zur "
-                 + "Mitte ausweichen macht sie langsamer, bis auf ein Zwölftel. Tippen "
-                 + "setzt eine neue — oben in der oberen Hälfte, unten in der unteren.")
+            (shiftMode
+                ? Text("""
+                    Shifting all is on: dragging in the middle moves every mark together \
+                    along the time axis, and straying towards the middle makes it finer. \
+                    Single marks can still be grabbed by their handle.
+                    """)
+                : Text("""
+                    Dragging in the middle moves the view, pinching zooms. You grab a mark \
+                    by its handle at the top or bottom; straying towards the middle while \
+                    dragging slows it down, to as little as a twelfth. A tap sets a new \
+                    one — a top in the upper half, a bottom in the lower.
+                    """))
                 .font(.caption2).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
+    /// Finer steps once zoomed in, where that precision is visible anyway.
+    private var nudgeStep: Double { zoom > 4 ? 0.01 : 0.05 }
+
+    /// A signed number, the same in every language, so it is shown as it is.
     private func step(_ title: String) -> some View {
         Text(title)
             .font(.caption).monospacedDigit()
@@ -508,17 +516,17 @@ struct SetDetailView: View {
     private var counts: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("gezählt").foregroundStyle(.secondary)
+                Text("counted").foregroundStyle(.secondary)
                 Text("\(record.count)").monospacedDigit()
                 Spacer()
-                Text("oben").foregroundStyle(.secondary)
+                Text("top").foregroundStyle(.secondary)
                 Text("\(tops.count)").monospacedDigit()
                     .foregroundStyle(tops.count == record.count ? .green : .orange)
-                Text("unten").foregroundStyle(.secondary)
+                Text("bottom").foregroundStyle(.secondary)
                 Text("\(bottoms.count)").monospacedDigit()
             }
             .font(.subheadline)
-            Text("„Tatsächlich\" folgt den oberen Marken.")
+            Text("“Actual” follows the top marks.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
     }

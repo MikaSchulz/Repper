@@ -6,26 +6,55 @@ import UIKit
 
 extension AVSpeechSynthesisVoice {
 
-    /// Every installed German voice, best first.
+    /// The language the count is spoken in: the one the app is showing, "de" or "en".
+    ///
+    /// Taken from the bundle rather than from the phone's language list, so the voice
+    /// always matches the screen. A phone set to French gets the English app, and with
+    /// it an English count, rather than a French number next to English labels.
+    static var countLanguage: String {
+        Bundle.main.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en"
+    }
+
+    /// The accent ranked first for that language: the phone's own when it speaks the
+    /// app's language and a voice exists for it (a British phone gets British English),
+    /// otherwise Germany for German and the US for English. An English phone set to the
+    /// German region reports "en-DE", which no voice speaks. The pre-rendered clips use
+    /// the same fallbacks.
+    static var countDialect: String {
+        let own = currentLanguageCode()
+        if own.hasPrefix(countLanguage + "-"),
+           speechVoices().contains(where: { $0.language == own }) {
+            return own
+        }
+        return countLanguage == "de" ? "de-DE" : "en-US"
+    }
+
+    /// Every installed voice for the app's language, best first.
     ///
     /// Read fresh on every call rather than cached: voices are downloaded in the system
     /// settings, which happens while this app sits in the background, so a list taken at
-    /// launch would not offer what was installed five minutes ago.
-    static var germanVoices: [AVSpeechSynthesisVoice] {
-        speechVoices()
-            .filter { $0.language.hasPrefix("de") }
+    /// launch would not offer what was installed five minutes ago. The novelty voices
+    /// (Bells, Bubbles, Bad News) go: English ships a dozen of them, and none of them is
+    /// anyone's idea of a training partner.
+    static var countVoices: [AVSpeechSynthesisVoice] {
+        let dialect = countDialect
+        return speechVoices()
+            .filter { $0.language.hasPrefix(countLanguage)
+                      && !$0.voiceTraits.contains(.isNoveltyVoice) }
             .sorted {
-                let (left, right) = (germanRank($0), germanRank($1))
+                let (left, right) = (rank($0, dialect), rank($1, dialect))
                 return left == right ? $0.name < $1.name : left > right
             }
     }
 
-    /// Higher is better: quality first, then a German rather than an Austrian or Swiss
-    /// accent, then the plain system voice over the Eloquence cartoons (Grandma, Rocko),
-    /// which rank as the same quality and would otherwise win ties by luck.
-    private static func germanRank(_ voice: AVSpeechSynthesisVoice) -> (Int, Int, Int) {
+    /// Higher is better: quality first, then the expected accent over the others
+    /// (Austrian or Swiss German, Australian or Irish English), then the plain system
+    /// voice over the Eloquence cartoons (Grandma, Rocko), which rank as the same
+    /// quality and would otherwise win ties by luck.
+    private static func rank(_ voice: AVSpeechSynthesisVoice,
+                             _ dialect: String) -> (Int, Int, Int) {
         (voice.quality.rawValue,
-         voice.language == "de-DE" ? 1 : 0,
+         voice.language == dialect ? 1 : 0,
          voice.identifier.contains(".eloquence.") ? 0 : 1)
     }
 }
@@ -74,13 +103,18 @@ final class Feedback {
     /// person, but they exist only once they have been downloaded under Settings ›
     /// Accessibility › Spoken Content › Voices, so the automatic pick has to be made from
     /// whatever is installed rather than named outright.
+    ///
+    /// A voice picked for another language is passed over: it was chosen before the app
+    /// changed language, and a German number under English labels is a count nobody
+    /// asked for. The settings list no longer offers it either.
     private var chosenVoice: AVSpeechSynthesisVoice? {
         if !voiceIdentifier.isEmpty,
-           let picked = AVSpeechSynthesisVoice(identifier: voiceIdentifier) {
+           let picked = AVSpeechSynthesisVoice(identifier: voiceIdentifier),
+           picked.language.hasPrefix(AVSpeechSynthesisVoice.countLanguage) {
             return picked
         }
-        return AVSpeechSynthesisVoice.germanVoices.first
-            ?? AVSpeechSynthesisVoice(language: "de-DE")
+        return AVSpeechSynthesisVoice.countVoices.first
+            ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.countDialect)
     }
 
     /// Warms up the taptic engine so the first repetition is not the sluggish one, and

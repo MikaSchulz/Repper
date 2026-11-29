@@ -23,32 +23,35 @@ struct WatchContentView: View {
     private var recordingFormBody: some View {
         ScrollView {
             VStack(spacing: 8) {
-                Text("Aufnahme fertig")
+                Text("Recording done")
                     .font(.headline)
-                Text(String(format: "%.0f s · %d Samples",
-                            session.recordedSeconds, session.recordedSamples))
+                Text("\(session.recordedSeconds.fixed(0)) s · \(session.recordedSamples) samples")
                     .font(.caption2).foregroundStyle(.secondary)
 
                 Stepper(value: $session.pendingReps, in: 0...50) {
                     VStack(spacing: 0) {
                         Text("\(session.pendingReps)")
                             .font(.title2.weight(.semibold)).monospacedDigit()
-                        Text("Wiederholungen").font(.caption2).foregroundStyle(.secondary)
+                        Text("Repetitions").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
 
                 // A wheel picker would swallow the scroll gesture and bury the send
                 // button; this style pushes a proper list instead.
-                Picker("Maschine", selection: $session.pendingMachine) {
-                    ForEach(WristRecordingFile.machines, id: \.self) { Text($0).tag($0) }
+                // Stored by its English name so the files read the same whatever
+                // language the watch speaks; only the list shows it translated.
+                Picker("Machine", selection: $session.pendingMachine) {
+                    ForEach(WristRecordingFile.machines, id: \.self) {
+                        Text(WristRecordingFile.displayName($0)).tag($0)
+                    }
                 }
                 .pickerStyle(.navigationLink)
 
-                Button("An Handy senden") { session.sendPendingRecording() }
+                Button("Send to phone") { session.sendPendingRecording() }
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
 
-                Button("Verwerfen", role: .destructive) { session.discardPendingRecording() }
+                Button("Discard", role: .destructive) { session.discardPendingRecording() }
                     .buttonStyle(.bordered)
             }
             .padding(.horizontal, 4)
@@ -61,10 +64,10 @@ struct WatchContentView: View {
                 if session.isRunning {
                     tapZones
                 } else {
-                    Text(String(format: "%.0f s", session.recordedSeconds))
+                    Text(verbatim: "\(session.recordedSeconds.fixed(0)) s")
                         .font(.system(size: 52, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                    Text("BEREIT").font(.caption2).foregroundStyle(.secondary)
+                    Text("READY").font(.caption2).foregroundStyle(.secondary)
                 }
             } else {
                 Text("\(session.count)")
@@ -89,7 +92,8 @@ struct WatchContentView: View {
             .tint(tintForMode)
 
             HStack(spacing: 6) {
-                Button(session.isRunning ? "Stop" : "Start") {
+                Button(session.isRunning ? String(localized: "Stop")
+                                         : String(localized: "Start")) {
                     session.isRunning ? session.stop() : session.start()
                 }
                 .tint(session.isRunning ? .gray : .green)
@@ -102,9 +106,9 @@ struct WatchContentView: View {
             if let m = session.message {
                 Text(m).font(.caption2).foregroundStyle(.orange)
             } else if session.mode == .record {
-                Text(session.pendingTransfers > 0
-                     ? "\(session.pendingTransfers) Aufnahme(n) warten aufs Handy"
-                     : "zeichnet Lage + Beschleunigung auf")
+                (session.pendingTransfers > 0
+                    ? Text("\(session.pendingTransfers) recordings waiting for the phone")
+                    : Text("records orientation + acceleration"))
                     .font(.system(size: 10)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             } else if session.mode == .mirror {
@@ -139,8 +143,8 @@ struct WatchContentView: View {
     /// is what the detector has to be measured against.
     private var tapZones: some View {
         VStack(spacing: 4) {
-            zone("OBEN", count: session.marks.count, tint: .blue) { session.mark(top: true) }
-            zone("UNTEN", count: session.bottoms.count, tint: .orange) { session.mark(top: false) }
+            zone("TOP", count: session.marks.count, tint: .blue) { session.mark(top: true) }
+            zone("BOTTOM", count: session.bottoms.count, tint: .orange) { session.mark(top: false) }
         }
         .overlay(alignment: .topTrailing) {
             if !(session.marks.isEmpty && session.bottoms.isEmpty) {
@@ -153,7 +157,7 @@ struct WatchContentView: View {
         }
     }
 
-    private func zone(_ title: String, count: Int, tint: Color,
+    private func zone(_ title: LocalizedStringKey, count: Int, tint: Color,
                       _ action: @escaping () -> Void) -> some View {
         RoundedRectangle(cornerRadius: 10)
             .fill(tint.opacity(0.25))
