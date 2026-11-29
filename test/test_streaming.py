@@ -91,6 +91,35 @@ class TestBehaviour(unittest.TestCase):
             self.assertLess(a - b, 4, "a drop that large is not a merge")
         self.assertGreater(counts[-1], 40)
 
+    def test_travel_is_one_value_per_repetition(self):
+        """The two lists are read in parallel, so they have to stay in step.
+
+        Merging removes a repetition from the middle of both, which is exactly where an
+        off-by-one would hide: the count would stay right while every distance after the
+        merge belonged to the wrong repetition.
+        """
+        t, x, y, z = load(REAL / "set_20261126T164029.csv.gz")
+        c = count_recording(t, x, y, z)
+        self.assertEqual(len(c.travels), c.count)
+        self.assertEqual(len(c.phases), c.count)
+        self.assertTrue(all(v > 0 for v in c.travels))
+
+    def test_the_distance_per_repetition_is_physically_plausible(self):
+        """Not a tight bound -- nothing has measured a real stack travel.
+
+        A hand moving a phone up and down covers something between a few centimetres
+        and about a metre. This pins the order of magnitude, which is what would break
+        if the gravity offset or the integration scale ever went wrong.
+        """
+        t, x, y, z = load(REAL / "set_20261126T164029.csv.gz")
+        c = count_recording(t, x, y, z)
+        m = c.median_travel
+        self.assertTrue(0.03 < m < 1.5, f"{m:.3f} m per repetition")
+        ratios = c.travel_ratios
+        self.assertEqual(len(ratios), c.count)
+        self.assertAlmostEqual(float(np.median(ratios)), 1.0, places=6)
+        self.assertTrue(0 < c.travel_spread < 1.0, c.travel_spread)
+
     def test_the_phase_durations_resolve(self):
         t, x, y, z = load(REAL / "set_20261126T164029.csv.gz")
         c = count_recording(t, x, y, z)

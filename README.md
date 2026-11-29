@@ -254,6 +254,15 @@ and corrected by hand — zoom, pan, undo, drag a mark to the sample, or shift e
 at once — because a tap put in while moving is sometimes wrong, and the ground truth has
 to be better than the detector it judges.
 
+Each counted repetition also carries how far the load moved over it — the integral of
+its velocity lobe, which is a distance because the signal is an acceleration. The main
+screen shows the set's median and how unevenly it held that range, and the history keeps
+the per-repetition figures with the set. Treat the centimetres as an estimate: the
+gravity offset is a median and the drift comes out with a polynomial, so the absolute
+scale carries whatever those two leave behind, and no stack travel has been measured to
+check it against. The ratios within one set are the solid part, and they are what
+`travel_frac` already counts on.
+
 Settings exports the whole history as one file. The way back in:
 
 ```bash

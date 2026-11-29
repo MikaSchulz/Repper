@@ -73,7 +73,7 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
-            stats
+            statsRow(compact: false)
             seriesStrip
             secondaryControls
             startButton
@@ -85,7 +85,7 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 modePicker
                 counterView(size: 62)
-                stats
+                statsRow(compact: true)
                 // Both modes carry a label -- the exercise in training, the series in
                 // measurement -- and landscape was still hiding it in training.
                 seriesStrip
@@ -214,14 +214,47 @@ struct ContentView: View {
 
     // MARK: - Stats
 
-    private var stats: some View {
-        HStack(spacing: 12) {
-            statItem(session.measuredRate > 0
-                     ? String(format: "%.0f Hz", session.measuredRate) : "—", "Rate")
-            statItem(String(format: "%.0f s", session.duration), "Dauer")
-            statItem(phaseText, "con / ecc")
+    /// Four figures. In the 208 pt landscape column they do not fit on one line --
+    /// 49 points each leaves no room for a number with a word under it -- so there they
+    /// go two by two.
+    private func statsRow(compact: Bool) -> some View {
+        Group {
+            if compact {
+                VStack(spacing: 4) {
+                    HStack(spacing: 12) { rateItem; durationItem }
+                    HStack(spacing: 12) { travelItem; phaseItem }
+                }
+            } else {
+                HStack(spacing: 12) { rateItem; durationItem; travelItem; phaseItem }
+            }
         }
         .font(.caption2)
+    }
+
+    private var rateItem: some View {
+        statItem(session.measuredRate > 0
+                 ? String(format: "%.0f Hz", session.measuredRate) : "—", "Rate")
+    }
+
+    private var durationItem: some View {
+        statItem(String(format: "%.0f s", session.duration), "Dauer")
+    }
+
+    private var travelItem: some View { statItem(travelText, travelLabel) }
+
+    private var phaseItem: some View { statItem(phaseText, "con / ecc") }
+
+    private var travelText: String {
+        guard let m = session.medianTravel else { return "—" }
+        return String(format: "%.0f cm", m * 100)
+    }
+
+    /// The spread rides on the label line rather than taking a column of its own: on
+    /// its own a percentage says nothing, next to the distance it says whether the set
+    /// held its range or shortened as it went.
+    private var travelLabel: String {
+        guard let spread = session.travelSpread else { return "Hub" }
+        return String(format: "Hub ±%.0f %%", spread * 100)
     }
 
     private func statItem(_ value: String, _ label: String) -> some View {

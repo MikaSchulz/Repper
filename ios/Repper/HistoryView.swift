@@ -84,6 +84,16 @@ private struct SetRow: View {
                         .background(Color.blue.opacity(0.25))
                         .clipShape(Capsule())
                 }
+                if let travel = record.travelSummary {
+                    // The distance is an estimate, so it sits here as a figure to
+                    // compare sets by rather than anywhere it would read as measured.
+                    Text(String(format: "%.0f cm ±%.0f %%",
+                                travel.median * 100, travel.spread * 100))
+                        .font(.caption2)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.green.opacity(0.22))
+                        .clipShape(Capsule())
+                }
                 Spacer()
                 Text(String(format: "%.0f s · %d Samples · %.0f Hz",
                             record.duration, record.sampleCount, record.measuredRate))

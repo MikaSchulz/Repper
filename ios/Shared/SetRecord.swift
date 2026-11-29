@@ -30,11 +30,35 @@ struct SetRecord: Codable, Identifiable {
     /// repetition starts. Together with `manualMarks` these bracket each repetition:
     /// bottom to top is the concentric phase, top to bottom the eccentric one.
     var manualBottoms: [Double] = []
+    /// How far the load moved over each counted repetition [m], in the order of
+    /// `repTimes`. The integral of the velocity lobe, which is a distance because the
+    /// signal is an acceleration.
+    ///
+    /// An estimate, and stored per repetition rather than as a summary so it can be
+    /// re-judged later: the gravity offset is a median and the drift comes out with a
+    /// polynomial, so the absolute scale carries whatever those two leave behind, and
+    /// no stack travel has ever been measured to compare it against. The ratios within
+    /// one set are the solid part. Older records predate the field and decode to [].
+    var repTravel: [Double] = []
 
     /// "measurement" for a set recorded to tune the detector -- tapped along, labelled,
     /// meant for export -- against "training" for ordinary use. Older records predate the
     /// distinction and decode as training, which is what they were.
     var purpose: String = "training"
+
+    /// Median distance per repetition [m] and how unevenly the set held it, from
+    /// `repTravel`. nil on a record from before the field existed, or with too few
+    /// repetitions for a spread to mean anything.
+    var travelSummary: (median: Double, spread: Double)? {
+        guard repTravel.count >= 3 else { return nil }
+        let sorted = repTravel.sorted()
+        let n = sorted.count
+        let median = n % 2 == 1 ? sorted[(n - 1) / 2]
+                                : 0.5 * (sorted[n / 2 - 1] + sorted[n / 2])
+        guard median > 0 else { return nil }
+        let dev = repTravel.map { abs($0 - median) }.reduce(0, +) / Double(n)
+        return (median, dev / median)
+    }
 
     var isWrist: Bool { kind == "wrist" }
     var isMeasurement: Bool { purpose == "measurement" }
@@ -43,7 +67,8 @@ struct SetRecord: Codable, Identifiable {
          count: Int, repTimes: [Double], medianCon: Double?,
          medianEcc: Double?, trueReps: Int?, note: String?, rawFile: String,
          kind: String = "stack", machine: String? = nil, manualMarks: [Double] = [],
-         manualBottoms: [Double] = [], purpose: String = "training") {
+         manualBottoms: [Double] = [], repTravel: [Double] = [],
+         purpose: String = "training") {
         self.id = id
         self.date = date
         self.duration = duration
@@ -60,6 +85,7 @@ struct SetRecord: Codable, Identifiable {
         self.machine = machine
         self.manualMarks = manualMarks
         self.manualBottoms = manualBottoms
+        self.repTravel = repTravel
         self.purpose = purpose
     }
 
@@ -87,6 +113,7 @@ struct SetRecord: Codable, Identifiable {
         machine = try c.decodeIfPresent(String.self, forKey: .machine)
         manualMarks = try c.decodeIfPresent([Double].self, forKey: .manualMarks) ?? []
         manualBottoms = try c.decodeIfPresent([Double].self, forKey: .manualBottoms) ?? []
+        repTravel = try c.decodeIfPresent([Double].self, forKey: .repTravel) ?? []
         purpose = try c.decodeIfPresent(String.self, forKey: .purpose) ?? "training"
     }
 

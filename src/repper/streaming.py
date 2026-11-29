@@ -55,6 +55,7 @@ class Analysis:
     acc: np.ndarray
     vel: np.ndarray
     peaks: np.ndarray
+    travel: np.ndarray           # distance covered over each kept lobe [m]
     rate: float
     quiet: bool
     full_lobes: int
@@ -102,6 +103,7 @@ def analyse(t: np.ndarray, mag: np.ndarray, cfg: StreamConfig) -> Analysis | Non
     quiet = scale < cfg.min_velocity or (tg[-1] - tg[0]) < cfg.min_window_s
 
     peaks: list[int] = []
+    kept_travel: list[float] = []
     full_lobes = 0
     whole: list[tuple[float, float]] = []
     if not quiet:
@@ -113,10 +115,14 @@ def analyse(t: np.ndarray, mag: np.ndarray, cfg: StreamConfig) -> Analysis | Non
                 whole.append((float(tg[a]), float(tg[min(b - 1, len(tg) - 1)])))
         if len(lp):
             bar = cfg.travel_frac * float(np.median(travel))
-            peaks = [int(lp[k]) for k in range(len(lp)) if travel[k] >= bar]
+            for k in range(len(lp)):
+                if travel[k] >= bar:
+                    peaks.append(int(lp[k]))
+                    kept_travel.append(float(travel[k]))
 
-    return Analysis(t=tg, acc=acc, vel=vel, peaks=np.array(peaks, dtype=int), rate=rate,
-                    quiet=quiet, full_lobes=full_lobes, whole_lobes=whole)
+    return Analysis(t=tg, acc=acc, vel=vel, peaks=np.array(peaks, dtype=int),
+                    travel=np.array(kept_travel), rate=rate, quiet=quiet,
+                    full_lobes=full_lobes, whole_lobes=whole)
 
 
 class RepCounter:
@@ -125,6 +131,12 @@ class RepCounter:
     def __init__(self, config: StreamConfig | None = None):
         self.cfg = config or StreamConfig()
         self.reps: list[float] = []
+        # How far the load moved over each counted repetition [m], same order as `reps`.
+        # An estimate: the gravity offset is a median and the drift is taken out by a
+        # polynomial, so the absolute scale carries whatever those two leave behind, and
+        # nothing has been checked against a measured stack travel. The ratio between
+        # repetitions of one set is the solid part -- it is what `travel_frac` counts on.
+        self.travels: list[float] = []
         self.phases: list[tuple[float, float] | None] = []
         self.last: Analysis | None = None
         self._t: list[float] = []
@@ -141,6 +153,30 @@ class RepCounter:
     @property
     def count(self) -> int:
         return len(self.reps)
+
+    @property
+    def median_travel(self) -> float | None:
+        """Median distance covered per counted repetition [m]. An estimate."""
+        return float(np.median(self.travels)) if self.travels else None
+
+    @property
+    def travel_spread(self) -> float | None:
+        """Mean absolute deviation of the per-repetition distance, over its median.
+
+        How evenly the set was performed. A set that shortens as it tires rises here.
+        """
+        if len(self.travels) < 3:
+            return None
+        m = self.median_travel
+        if not m or m <= 0:
+            return None
+        return float(np.mean(np.abs(np.array(self.travels) - m)) / m)
+
+    @property
+    def travel_ratios(self) -> list[float]:
+        """Each repetition as a fraction of the set's median distance."""
+        m = self.median_travel
+        return [v / m for v in self.travels] if m and m > 0 else []
 
     @property
     def tut(self) -> float:
@@ -195,7 +231,7 @@ class RepCounter:
         # survive the next one.
         tol = self._merge_tolerance()
         seen: list[tuple[float, int]] = []
-        for p in r.peaks:
+        for k, p in enumerate(r.peaks):
             tp = float(r.t[p])
             if tp > t_now - self.cfg.confirm_lag_s:      # too fresh to be stable
                 continue
@@ -206,6 +242,7 @@ class RepCounter:
             seen.append(entry)
             if entry[1] >= self.cfg.sightings:
                 self.reps.append(tp)
+                self.travels.append(float(r.travel[k]) if k < len(r.travel) else 0.0)
                 self.phases.append(None)                 # resolved once the ecc lands
                 self._frontier = tp
         self._pending = [e for e in seen if e[1] < self.cfg.sightings]
@@ -236,6 +273,8 @@ class RepCounter:
                 del kept[i]
                 if i < len(self.phases):
                     del self.phases[i]
+                if i < len(self.travels):
+                    del self.travels[i]
         if len(kept) == len(self.reps):
             return
         self.reps = kept

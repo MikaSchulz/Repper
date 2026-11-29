@@ -85,6 +85,9 @@ struct Parity {
             if let p = counter.medianPhases {
                 line += String(format: "  con/ecc median %.2f/%.2fs", p.con, p.ecc)
             }
+            if let m = counter.medianTravel, let sp = counter.travelSpread {
+                line += String(format: "  travel %.1fcm +/-%.0f%%", m * 100, sp * 100)
+            }
             print(line)
         }
 

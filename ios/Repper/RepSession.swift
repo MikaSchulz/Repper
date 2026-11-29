@@ -21,6 +21,10 @@ final class RepSession: ObservableObject {
     @Published private(set) var phaseValue = 0                // -1 ecc, 0 pause, 1 con
     @Published private(set) var medianCon: Double?
     @Published private(set) var medianEcc: Double?
+    /// Median distance per repetition [m] and how unevenly the set held it. Both are
+    /// estimates -- see `SetRecord.repTravel`.
+    @Published private(set) var medianTravel: Double?
+    @Published private(set) var travelSpread: Double?
     @Published private(set) var velocity: [Double] = []        // for the live plot
     @Published private(set) var peaks: [Int] = []
     @Published private(set) var message: String?
@@ -354,6 +358,8 @@ final class RepSession: ObservableObject {
         phaseValue = 0
         medianCon = nil
         medianEcc = nil
+        medianTravel = nil
+        travelSpread = nil
         velocity = []
         peaks = []
         message = nil
@@ -442,6 +448,8 @@ final class RepSession: ObservableObject {
             medianCon = p.con
             medianEcc = p.ecc
         }
+        medianTravel = counter.medianTravel
+        travelSpread = counter.travelSpread
         link.publish(count: count, running: isRunning, phase: phaseValue)
         watchStatus = link.linkStatus
     }
@@ -464,6 +472,17 @@ final class RepSession: ObservableObject {
         let name = "set_" + stamp.string(from: Date())
             .replacingOccurrences(of: ":", with: "")
             .replacingOccurrences(of: "-", with: "") + ".csv"
+        // Rounded and hoisted out of the initialiser: with these inline the type
+        // checker gives up on the SetRecord literal ("unable to type-check this
+        // expression in reasonable time").
+        let times: [Double] = counter.reps.map { ($0 * 1000).rounded() / 1000 }
+        let tops: [Double] = manualMarks.map { ($0 * 1000).rounded() / 1000 }
+        let bottoms: [Double] = manualBottoms.map { ($0 * 1000).rounded() / 1000 }
+        let travel: [Double] = counter.travels.map { ($0 * 10000).rounded() / 10000 }
+        let truth: Int? = manualMarks.isEmpty ? nil : manualMarks.count
+        let label: String? = activeLabel.isEmpty ? nil : activeLabel
+        let purpose: String = isMeasuring ? "measurement" : "training"
+
         let record = SetRecord(
             id: UUID(),
             date: Date(),
@@ -471,15 +490,16 @@ final class RepSession: ObservableObject {
             sampleCount: recorded.count,
             measuredRate: measuredRate,
             count: counter.count,
-            repTimes: counter.reps.map { ($0 * 1000).rounded() / 1000 },
+            repTimes: times,
             medianCon: medianCon,
             medianEcc: medianEcc,
-            trueReps: manualMarks.isEmpty ? nil : manualMarks.count,
-            note: activeLabel.isEmpty ? nil : activeLabel,
+            trueReps: truth,
+            note: label,
             rawFile: name,
-            manualMarks: manualMarks.map { ($0 * 1000).rounded() / 1000 },
-            manualBottoms: manualBottoms.map { ($0 * 1000).rounded() / 1000 },
-            purpose: isMeasuring ? "measurement" : "training"
+            manualMarks: tops,
+            manualBottoms: bottoms,
+            repTravel: travel,
+            purpose: purpose
         )
         store.add(record, samples: recorded)
         message = "Satz gespeichert: \(record.count) Wdh."

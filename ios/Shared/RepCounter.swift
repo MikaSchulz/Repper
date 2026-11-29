@@ -28,6 +28,7 @@ struct Analysis {
     var acc: [Double]           // conditioned acceleration [m/s^2]
     var vel: [Double]           // detrended, smoothed velocity [m/s]
     var peaks: [Int]
+    var travel: [Double]        // how far the load moved over each kept lobe [m]
     var rate: Double            // measured input sampling rate [Hz]
     var snr: Double
     var quiet: Bool
@@ -63,6 +64,15 @@ struct MotionSample {
 final class RepCounter {
 
     private(set) var reps: [Double] = []            // confirmed repetition times [s]
+    /// How far the load moved over each counted repetition [m], same order as `reps`.
+    ///
+    /// The integral of the lobe, which is a distance because the signal is an
+    /// acceleration. Treat the absolute figure as an estimate: the gravity offset is a
+    /// median and the drift is removed by a polynomial, so the scale carries whatever
+    /// those two leave behind, and nothing here has ever been checked against a
+    /// measured stack travel. The ratio between repetitions of one set is the solid
+    /// part, and it is what `travelFrac` already counts on.
+    private(set) var travels: [Double] = []
     private(set) var phases: [(con: Double, ecc: Double)?] = []
     private(set) var last: Analysis?
 
@@ -83,6 +93,26 @@ final class RepCounter {
         return (con[con.count / 2], ecc[ecc.count / 2])
     }
 
+    /// Median distance covered per counted repetition [m], an estimate (see `travels`).
+    var medianTravel: Double? {
+        guard !travels.isEmpty else { return nil }
+        return Signal.median(travels)
+    }
+
+    /// How evenly the set was performed: the spread of the per-repetition distance
+    /// around its median, as a fraction. A set that shortens as it tires rises here.
+    var travelSpread: Double? {
+        guard travels.count >= 3, let m = medianTravel, m > 0 else { return nil }
+        let dev = travels.map { abs($0 - m) }.reduce(0, +) / Double(travels.count)
+        return dev / m
+    }
+
+    /// Each repetition as a fraction of the set's median distance.
+    var travelRatios: [Double] {
+        guard let m = medianTravel, m > 0 else { return [] }
+        return travels.map { $0 / m }
+    }
+
     /// Span from the first to the last counted repetition.
     var tut: Double {
         guard let first = reps.first, let lastRep = reps.last else { return 0 }
@@ -92,6 +122,7 @@ final class RepCounter {
     func reset() {
         samples.removeAll()
         reps.removeAll()
+        travels.removeAll()
         phases.removeAll()
         pending.removeAll()
         frontier = -.infinity
@@ -131,7 +162,7 @@ final class RepCounter {
         // survive the next one.
         let tol = mergeTolerance
         var seen: [(t: Double, seen: Int)] = []
-        for p in r.peaks {
+        for (k, p) in r.peaks.enumerated() {
             let tp = r.t[p]
             if tp > tNow - cfg.confirmLagS { continue }     // too fresh to be stable
             if tp <= frontier + tol { continue }            // same repetition, shifted
@@ -140,6 +171,7 @@ final class RepCounter {
             seen.append(entry)
             if entry.seen >= cfg.sightings {
                 reps.append(tp)
+                travels.append(k < r.travel.count ? r.travel[k] : 0)
                 phases.append(nil)                          // resolved once the ecc lands
                 frontier = tp
             }
@@ -174,6 +206,7 @@ final class RepCounter {
                 if let i = kept.firstIndex(of: extra) {
                     kept.remove(at: i)
                     if i < phases.count { phases.remove(at: i) }
+                    if i < travels.count { travels.remove(at: i) }
                 }
             }
         }
@@ -258,6 +291,7 @@ final class RepCounter {
         let snr = residSd > 0 ? Signal.std(band) / residSd : .infinity   // diagnostics only
 
         var peaks: [Int] = []
+        var travel: [Double] = []
         var fullLobes = 0
         var wholeLobes: [(start: Double, end: Double)] = []
         if !quiet {
@@ -280,10 +314,12 @@ final class RepCounter {
             let bar = cfg.travelFrac * Signal.median(lobes.travel)
             for k in 0..<lobes.peaks.count where lobes.travel[k] >= bar {
                 peaks.append(lobes.peaks[k])
+                travel.append(lobes.travel[k])
             }
         }
 
-        return Analysis(t: tg, acc: acc, vel: vel, peaks: peaks, rate: rate, snr: snr,
-                        quiet: quiet, fullLobes: fullLobes, wholeLobes: wholeLobes)
+        return Analysis(t: tg, acc: acc, vel: vel, peaks: peaks, travel: travel,
+                        rate: rate, snr: snr, quiet: quiet, fullLobes: fullLobes,
+                        wholeLobes: wholeLobes)
     }
 }
