@@ -61,6 +61,16 @@
         }
       }
     },
+    "%lld counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gezählt"
+          }
+        }
+      }
+    },
     "%lld recordings still pending" : {
       "localizations" : {
         "de" : {
@@ -211,6 +221,26 @@
         }
       }
     },
+    "Actual %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tatsächlich %lld"
+          }
+        }
+      }
+    },
+    "Actual repetitions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tatsächliche Wiederholungen"
+          }
+        }
+      }
+    },
     "Analysing the signal …" : {
       "localizations" : {
         "de" : {
@@ -297,6 +327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leeren"
+          }
+        }
+      }
+    },
+    "Correct" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmt"
           }
         }
       }
@@ -669,6 +709,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonstige"
+          }
+        }
+      }
+    },
+    "Other number" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Zahl"
           }
         }
       }

@@ -64,41 +64,19 @@ private struct SetRow: View {
     /// Opens the set in the editor; nil for a recording that has none.
     let open: (() -> Void)?
     @State private var note: String = ""
+    @State private var enteringTruth = false
+    @State private var truthDraft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Date, chips and figures used to share one line, and on a phone none of
-            // them fitted: the date broke in two, "Measurement" broke mid-word and the
-            // figures ran to three lines. Now the date and the figures share the first
-            // line and the chips get the second.
-            HStack(alignment: .firstTextBaseline) {
-                Text(record.shortDate).font(.subheadline.weight(.semibold))
-                Spacer(minLength: 8)
-                Text("""
-                    \(record.duration.fixed(0)) s · \(record.sampleCount) samples · \
-                    \(record.measuredRate.fixed(0)) Hz
-                    """)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-
-            if hasChips {
-                // One line if they fit, one under the other if they do not: four
-                // chips side by side are wider than a small phone.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) { chips }
-                    VStack(alignment: .leading, spacing: 4) { chips }
-                }
-            }
-
-            // Carried over from the series label when the set was recorded, editable
-            // afterwards: a mislabelled recording is worse than an unlabelled one.
+            // What the set was comes first, because that is what tells sets apart; when
+            // it was and the two actions share the line under it. Carried over from the
+            // series label when the set was recorded, editable afterwards: a mislabelled
+            // recording is worse than an unlabelled one.
             TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
                                            : "Which exercise? (e.g. Lat Pulldown 60 kg)",
                       text: $note, axis: .vertical)
-                .font(.subheadline)
+                .font(.headline)
                 .lineLimit(1...3)
                 .textFieldStyle(.plain)
                 .onAppear { note = record.note ?? "" }
@@ -110,53 +88,121 @@ private struct SetRow: View {
                 .onChange(of: note) { _, new in store.setNote(new, for: record) }
                 .submitLabel(.done)
 
-            if record.isWrist {
-                Text("Raw recording with orientation — analysed on the computer, not counted here.")
-                    .font(.caption2).foregroundStyle(.secondary)
-            } else {
-                HStack(spacing: 8) {
-                    Text("counted").font(.footnote).foregroundStyle(.secondary)
-                    Text("\(record.count)")
-                        .font(.title3.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(colorForCount)
-                    Spacer()
-                    if let open {
-                        // A button style of its own, or the list row takes the tap.
-                        Button(action: open) {
-                            Label("Edit", systemImage: "pencil")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+            HStack(spacing: 8) {
+                Text(verbatim: "\(record.shortDate) · \(record.duration.fixed(0)) s")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                // Every control in a row carries a button style of its own: without one
+                // the list row takes the tap for itself.
+                if let open {
+                    Button(action: open) {
+                        iconText("pencil", Text("Edit"))
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-            }
-
-            HStack(spacing: 10) {
-                Text("Actual").font(.footnote)
-
-                // The value has to live outside the Stepper: labelsHidden() would hide it.
-                Text(record.trueReps.map(String.init) ?? "—")
-                    .font(.headline)
-                    .monospacedDigit()
-                    .frame(minWidth: 26, alignment: .leading)
-                    .foregroundStyle(record.trueReps == nil ? .secondary : .primary)
-
-                Stepper("Actual", value: Binding(
-                    get: { record.trueReps ?? record.count },
-                    set: { store.setTrueReps($0, for: record) }
-                ), in: 0...100)
-                .labelsHidden()
-
-                Spacer()
-
                 ShareLink(items: store.exportURLs(for: record)) {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+
+            if hasChips {
+                // One line if they fit, one under the other if they do not: four
+                // chips side by side are wider than a small phone.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { chips }
+                    VStack(alignment: .leading, spacing: 4) { chips }
+                }
+            }
+
+            if record.isWrist {
+                Text("Raw recording with orientation — analysed on the computer, not counted here.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .center, spacing: 8) {
+                    // The word under the figure rather than beside it: beside it, the
+                    // two answer buttons no longer fitted and "Correct" broke in two.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(record.count)")
+                            .font(.title2.weight(.semibold)).monospacedDigit()
+                            .foregroundStyle(colorForCount)
+                        Text("counted").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    truthControl
+                }
+            }
         }
         .padding(.vertical, 4)
+        .alert("Actual repetitions", isPresented: $enteringTruth) {
+            TextField("Repetitions", text: $truthDraft)
+                .keyboardType(.numberPad)
+            Button("Save") {
+                // Empty means unknown again, which is what a set without a count is.
+                let value = Int(truthDraft.trimmingCharacters(in: .whitespaces))
+                store.setTrueReps(value, for: record)
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("\(record.count) counted")
+        }
+    }
+
+    /// How many there really were. One tap when the count is right, a number pad when it
+    /// is not: the stepper this replaces stored nothing until it was moved, so a correct
+    /// count took a + and a - to confirm, and a wrong one a tap per repetition.
+    @ViewBuilder
+    private var truthControl: some View {
+        if let truth = record.trueReps {
+            Button {
+                truthDraft = String(truth)
+                enteringTruth = true
+            } label: {
+                Group {
+                    if truth == record.count {
+                        iconText("checkmark", Text("Correct"))
+                    } else {
+                        Text("Actual \(truth)").lineLimit(1).fixedSize()
+                    }
+                }
+                .foregroundStyle(truth == record.count ? Color.green : Color.orange)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .tint(truth == record.count ? .green : .orange)
+        } else {
+            Button {
+                truthDraft = String(record.count)
+                enteringTruth = true
+            } label: {
+                Text("Other number").lineLimit(1).fixedSize()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            Button {
+                store.setTrueReps(record.count, for: record)
+            } label: {
+                iconText("checkmark", Text("Correct")).foregroundStyle(.white)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .tint(.green)
+        }
+    }
+
+    /// A symbol and a word kept close and on one line. `Label` in a bordered button set
+    /// them a wide gap apart and let the word break.
+    private func iconText(_ symbol: String, _ text: Text) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+            text
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private var hasChips: Bool {
