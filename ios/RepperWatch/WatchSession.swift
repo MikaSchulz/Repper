@@ -338,8 +338,14 @@ final class WatchSession: WatchLink {
         sendQueued()
     }
 
+    /// On a cold start the `sendQueued()` in `onAppear` runs before activation has
+    /// answered and queues nothing; this is where the retry actually happens.
+    override func didActivate() {
+        sendQueued()
+    }
+
     /// Queues everything still lying in `pending`. Called after a recording and whenever
-    /// the app comes up, so a transfer that failed while the phone was away is retried.
+    /// the link comes up, so a transfer that failed while the phone was away is retried.
     func sendQueued() {
         let files = (try? FileManager.default.contentsOfDirectory(at: pendingDir,
                                                                   includingPropertiesForKeys: nil))

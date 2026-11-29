@@ -175,6 +175,10 @@ final class RepSession: ObservableObject {
         link.onRecording = { [weak self] url, metadata in
             self?.storeWristRecording(url, metadata)
         }
+        // Followed rather than copied: activation answers asynchronously, after the
+        // first look at the status, and a copy would keep that first look until the
+        // next set or a tap on "Check connection".
+        link.$linkStatus.assign(to: &$watchStatus)
         link.activate()
     }
 
@@ -211,8 +215,6 @@ final class RepSession: ObservableObject {
     /// Re-checks the watch link. The counterpart app may have launched after this one.
     func refreshWatchLink() {
         link.activate()
-        link.refreshStatus()
-        watchStatus = link.linkStatus
     }
 
     // MARK: - Announcement voice
@@ -456,7 +458,6 @@ final class RepSession: ObservableObject {
         medianTravel = counter.medianTravel
         travelSpread = counter.travelSpread
         link.publish(count: count, running: isRunning, phase: phaseValue)
-        watchStatus = link.linkStatus
     }
 
     private static func thin(_ x: [Double], to maxCount: Int) -> [Double] {

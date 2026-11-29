@@ -30,13 +30,21 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     private var lastSent: NSDictionary?
     private var lastSentAt = Date.distantPast
 
+    /// Set from asking for activation until the answer arrives. `activate()` runs again
+    /// on every return to the foreground, and a second request while the first is still
+    /// pending is refused with "already in progress or activated".
+    private var activationPending = false
+
     func activate() {
         guard let session else {
             linkStatus = String(localized: "WatchConnectivity not supported")
             return
         }
         session.delegate = self
-        session.activate()
+        if session.activationState != .activated, !activationPending {
+            activationPending = true
+            session.activate()
+        }
         refreshStatus()
     }
 
@@ -52,30 +60,56 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
         case .notActivated: parts.append(String(localized: "not activated"))
         @unknown default: parts.append("?")
         }
-        #if os(iOS)
-        parts.append(session.isPaired ? String(localized: "paired")
-                                      : String(localized: "no watch paired"))
-        parts.append(session.isWatchAppInstalled ? String(localized: "app on watch")
-                                                 : String(localized: "app missing on watch"))
-        #else
-        parts.append(session.isCompanionAppInstalled ? String(localized: "app on phone")
-                                                     : String(localized: "app missing on phone"))
-        #endif
-        parts.append(session.isReachable ? String(localized: "reachable")
-                                         : String(localized: "not reachable"))
+        // The rest is only defined on an activated session. Read earlier, every one of
+        // these properties answers false and logs "WCSession has not been activated":
+        // four lines on each launch, from the call right after `activate()`.
+        //
+        // Likewise each further question only means something once the one before it
+        // is answered yes: whether the app is on a watch that is not there, or whether
+        // an app that is not there can be reached.
+        if session.activationState == .activated {
+            #if os(iOS)
+            parts.append(session.isPaired ? String(localized: "paired")
+                                          : String(localized: "no watch paired"))
+            if session.isPaired {
+                parts.append(session.isWatchAppInstalled ? String(localized: "app on watch")
+                                                         : String(localized: "app missing on watch"))
+            }
+            #else
+            parts.append(session.isCompanionAppInstalled ? String(localized: "app on phone")
+                                                         : String(localized: "app missing on phone"))
+            #endif
+            if hasCounterpart {
+                parts.append(session.isReachable ? String(localized: "reachable")
+                                                 : String(localized: "not reachable"))
+            }
+        }
         // Only publish on an actual change: this runs on every send, and writing to a
         // @Published property rebuilds the views observing it whether or not the value
         // differs.
         let next = parts.joined(separator: " · ")
+        let isReachable = hasCounterpart && session.isReachable
         if next != linkStatus { linkStatus = next }
-        if session.isReachable != reachable { reachable = session.isReachable }
+        if isReachable != reachable { reachable = isReachable }
+    }
+
+    /// Whether there is anyone on the other end. Live values are offered four times a
+    /// second during a set; with no watch paired, or no app on it, every one of them
+    /// went out anyway and failed with "counterpart app not installed".
+    private var hasCounterpart: Bool {
+        guard let session, session.activationState == .activated else { return false }
+        #if os(iOS)
+        return session.isPaired && session.isWatchAppInstalled
+        #else
+        return session.isCompanionAppInstalled
+        #endif
     }
 
     /// Live values go out as a message when the counterpart is reachable, and as
     /// application context otherwise — context survives the counterpart being asleep,
     /// but only the most recent one is kept, which is exactly right for a counter.
     func send(_ payload: [String: Any]) {
-        guard let session, session.activationState == .activated else { return }
+        guard let session, hasCounterpart else { return }
 
         // Unchanged values are repeated once every two seconds and otherwise skipped.
         // The heartbeat matters because a dropped message leaves the counterpart
@@ -103,7 +137,7 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private func sendAsContext(_ payload: [String: Any]) {
-        guard let session, session.activationState == .activated else { return }
+        guard let session, hasCounterpart else { return }
         try? session.updateApplicationContext(payload)
     }
 
@@ -124,12 +158,23 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     /// Overridden on the watch: a queued transfer finished, successfully or not.
     func finishedTransfer(_ url: URL, error: Error?) {}
 
+    /// Overridden on the watch: the link is up, so whatever had to wait for it can go.
+    /// Activation answers asynchronously, so anything tried straight after `activate()`
+    /// still finds the session inactive and is quietly dropped.
+    func didActivate() {}
+
     // MARK: WCSessionDelegate (callbacks arrive off the main actor)
 
     nonisolated func session(_ session: WCSession,
                              activationDidCompleteWith state: WCSessionActivationState,
                              error: Error?) {
-        DispatchQueue.main.async { MainActor.assumeIsolated { self.refreshStatus() } }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.activationPending = false
+                self.refreshStatus()
+                if state == .activated { self.didActivate() }
+            }
+        }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
@@ -177,11 +222,12 @@ class WatchLink: NSObject, ObservableObject, WCSessionDelegate {
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
-        session.activate()          // re-activate for the next paired watch
+        // Switching to another watch, which needs a fresh activation. Through
+        // `activate()`, so the pending flag knows about it.
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 self.lastSent = nil     // the next watch has seen nothing yet
-                self.refreshStatus()
+                self.activate()
             }
         }
     }

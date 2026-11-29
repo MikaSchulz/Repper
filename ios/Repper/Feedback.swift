@@ -77,6 +77,12 @@ final class Feedback {
     #endif
     private let voice = AVSpeechSynthesizer()
     private var sessionReady = false
+    /// Activating the audio session starts the audio hardware, which can take a good
+    /// part of a second; on the main thread the screen freezes for that long, and the
+    /// system says so in the console. Every activation, deactivation and spoken number
+    /// goes through this one serial queue, so none of them can overtake another.
+    private let audioQueue = DispatchQueue(label: "Repper.audio-session",
+                                           qos: .userInitiated)
     /// The audio session was claimed to play a sample in the settings sheet rather than
     /// for a set, so it is handed back when the sheet closes.
     private var sessionIsForPreview = false
@@ -95,10 +101,12 @@ final class Feedback {
     func release() {
         silence()
         guard sessionReady else { return }
-        try? AVAudioSession.sharedInstance().setActive(false, options:
-                                                        .notifyOthersOnDeactivation)
         sessionReady = false
         sessionIsForPreview = false
+        audioQueue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options:
+                                                            .notifyOthersOnDeactivation)
+        }
     }
 
     /// One confirmed repetition.
@@ -132,7 +140,21 @@ final class Feedback {
         release()
     }
 
+    /// Spoken once the audio queue has caught up, so never before an activation still
+    /// in flight: ahead of it the number would go out under the default category,
+    /// which is silent with the ringer switch off.
     private func announce(_ number: Int) {
+        audioQueue.async { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.speakNow(number) }
+            }
+        }
+    }
+
+    private func speakNow(_ number: Int) {
+        // Released while this number was on its way: speaking now would make the
+        // synthesizer claim the session back, and music would stay ducked all evening.
+        guard sessionReady else { return }
         // A fast set can confirm the next repetition before the previous number is
         // finished. The current count is what matters, so the stale one is cut off.
         silence()
@@ -145,13 +167,15 @@ final class Feedback {
 
     private func claimSession() {
         guard !sessionReady else { return }
-        // .playback rather than .ambient: the count has to be audible with the ringer
-        // switch off, which is how a phone lives in a gym bag.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio,
-                                                         options: [.mixWithOthers,
-                                                                   .duckOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
         sessionReady = true
+        audioQueue.async {
+            // .playback rather than .ambient: the count has to be audible with the
+            // ringer switch off, which is how a phone lives in a gym bag.
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .spokenAudio,
+                                     options: [.mixWithOthers, .duckOthers])
+            try? session.setActive(true)
+        }
     }
 
     private func utterance(for number: Int) -> AVSpeechUtterance {
