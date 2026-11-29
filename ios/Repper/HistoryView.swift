@@ -154,6 +154,11 @@ private struct SetRow: View {
     /// How many there really were. One tap when the count is right, a number pad when it
     /// is not: the stepper this replaces stored nothing until it was moved, so a correct
     /// count took a + and a - to confirm, and a wrong one a tap per repetition.
+    ///
+    /// Blue asks, green or orange answers. A set still open shows two blue text buttons;
+    /// a confirmed one shows its answer as coloured text without a background, still
+    /// tappable to change it. A filled green button for the question looked as if it had
+    /// already been pressed.
     @ViewBuilder
     private var truthControl: some View {
         if let truth = record.trueReps {
@@ -161,18 +166,15 @@ private struct SetRow: View {
                 truthDraft = String(truth)
                 enteringTruth = true
             } label: {
-                Group {
-                    if truth == record.count {
-                        iconText("checkmark", Text("Correct"))
-                    } else {
-                        Text("Actual \(truth)").lineLimit(1).fixedSize()
-                    }
+                if truth == record.count {
+                    iconText("checkmark.circle.fill", Text("Correct"))
+                        .foregroundStyle(.green)
+                } else {
+                    Text("Actual \(truth)").lineLimit(1).fixedSize()
+                        .foregroundStyle(.orange)
                 }
-                .foregroundStyle(truth == record.count ? Color.green : Color.orange)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .tint(truth == record.count ? .green : .orange)
+            .buttonStyle(.borderless)
         } else {
             Button {
                 truthDraft = String(record.count)
@@ -184,11 +186,9 @@ private struct SetRow: View {
             Button {
                 store.setTrueReps(record.count, for: record)
             } label: {
-                iconText("checkmark", Text("Correct")).foregroundStyle(.white)
+                iconText("checkmark", Text("Correct")).fontWeight(.semibold)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .tint(.green)
+            .buttonStyle(.borderless)
         }
     }
 
