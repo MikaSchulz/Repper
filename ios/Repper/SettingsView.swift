@@ -46,8 +46,8 @@ struct SettingsView: View {
                 archive = store.exportArchiveURL()
                 building = false
             }
-            // A sample holds the audio session, which ducks other apps' audio for as
-            // long as it is held. The sheet closing is where that has to end.
+            // A sample claims the audio session, and the sheet closing is where it is
+            // handed back.
             .onDisappear { session.endVoicePreview() }
         }
     }

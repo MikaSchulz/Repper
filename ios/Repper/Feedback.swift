@@ -162,8 +162,8 @@ final class Feedback {
     }
 
     /// Hands the audio session back if a sample was the only reason it was being held.
-    /// Called when the settings sheet closes — ducking other apps' audio lasts as long as
-    /// the session is active, so a sample must not leave music quiet for the evening.
+    /// Called when the settings sheet closes, so a sample does not leave the app holding
+    /// the audio session for the rest of the evening.
     func endPreview() {
         guard sessionIsForPreview else { return }
         release()
@@ -182,7 +182,7 @@ final class Feedback {
 
     private func speakNow(_ number: Int) {
         // Released while this number was on its way: speaking now would make the
-        // synthesizer claim the session back, and music would stay ducked all evening.
+        // synthesizer claim the session back after the set has ended.
         guard sessionReady else { return }
         // A fast set can confirm the next repetition before the previous number is
         // finished. The current count is what matters, so the stale one is cut off.
@@ -199,10 +199,12 @@ final class Feedback {
         sessionReady = true
         audioQueue.async {
             // .playback rather than .ambient: the count has to be audible with the
-            // ringer switch off, which is how a phone lives in a gym bag.
+            // ringer switch off, which is how a phone lives in a gym bag. Mixed with
+            // other apps' audio and not ducking it: the music keeps its volume while a
+            // number is spoken over it.
             let session = AVAudioSession.sharedInstance()
             try? session.setCategory(.playback, mode: .spokenAudio,
-                                     options: [.mixWithOthers, .duckOthers])
+                                     options: [.mixWithOthers])
             try? session.setActive(true)
         }
     }
