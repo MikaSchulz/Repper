@@ -64,8 +64,6 @@ private struct SetRow: View {
     /// Opens the set in the editor; nil for a recording that has none.
     let open: (() -> Void)?
     @State private var note: String = ""
-    @State private var enteringTruth = false
-    @State private var truthDraft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -122,74 +120,76 @@ private struct SetRow: View {
                 Text("Raw recording with orientation — analysed on the computer, not counted here.")
                     .font(.caption2).foregroundStyle(.secondary)
             } else {
-                HStack(alignment: .center, spacing: 8) {
-                    // The word under the figure rather than beside it: beside it, the
-                    // two answer buttons no longer fitted and "Correct" broke in two.
+                // The figure and the two corrections on the left, the verdict alone on
+                // the right. The figure is the actual count once one is set, and the
+                // counted one until then.
+                HStack(alignment: .center, spacing: 14) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(record.count)")
+                        Text("\(record.trueReps ?? record.count)")
                             .font(.title2.weight(.semibold)).monospacedDigit()
                             .foregroundStyle(colorForCount)
-                        Text("counted").font(.caption2).foregroundStyle(.secondary)
+                        if let truth = record.trueReps, truth != record.count {
+                            Text("\(record.count) counted")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        } else {
+                            Text("counted").font(.caption2).foregroundStyle(.secondary)
+                        }
                     }
+                    // One width for every row, so the corrections line up down the list.
+                    .frame(minWidth: 76, alignment: .leading)
+                    adjustButtons
                     Spacer(minLength: 8)
-                    truthControl
+                    confirmToggle
                 }
             }
         }
         .padding(.vertical, 4)
-        .alert("Actual repetitions", isPresented: $enteringTruth) {
-            TextField("Repetitions", text: $truthDraft)
-                .keyboardType(.numberPad)
-            Button("Save") {
-                // Empty means unknown again, which is what a set without a count is.
-                let value = Int(truthDraft.trimmingCharacters(in: .whitespaces))
-                store.setTrueReps(value, for: record)
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("\(record.count) counted")
-        }
     }
 
-    /// How many there really were. One tap when the count is right, a number pad when it
-    /// is not: the stepper this replaces stored nothing until it was moved, so a correct
-    /// count took a + and a - to confirm, and a wrong one a tap per repetition.
+    /// Whether the count is settled. One tap confirms the counted number; tapping the
+    /// green "Confirmed" takes it back to unknown. A correction with the buttons on the
+    /// left is a confirmation too, since it says what the count really was.
     ///
-    /// Blue asks, green or orange answers. A set still open shows two blue text buttons;
-    /// a confirmed one shows its answer as coloured text without a background, still
-    /// tappable to change it. A filled green button for the question looked as if it had
-    /// already been pressed.
+    /// Blue asks, green answers: a filled green button for the question looked as if it
+    /// had already been pressed.
     @ViewBuilder
-    private var truthControl: some View {
-        if let truth = record.trueReps {
+    private var confirmToggle: some View {
+        if record.trueReps == nil {
             Button {
-                truthDraft = String(truth)
-                enteringTruth = true
+                store.setTrueReps(record.count, for: record)
             } label: {
-                if truth == record.count {
-                    iconText("checkmark.circle.fill", Text("Correct"))
-                        .foregroundStyle(.green)
-                } else {
-                    Text("Actual \(truth)").lineLimit(1).fixedSize()
-                        .foregroundStyle(.orange)
-                }
+                iconText("checkmark", Text("Confirm")).fontWeight(.semibold)
             }
             .buttonStyle(.borderless)
         } else {
             Button {
-                truthDraft = String(record.count)
-                enteringTruth = true
+                store.setTrueReps(nil, for: record)
             } label: {
-                Text("Other number").lineLimit(1).fixedSize()
-            }
-            .buttonStyle(.borderless)
-            Button {
-                store.setTrueReps(record.count, for: record)
-            } label: {
-                iconText("checkmark", Text("Correct")).fontWeight(.semibold)
+                iconText("checkmark.circle.fill", Text("Confirmed"))
+                    .foregroundStyle(.green)
             }
             .buttonStyle(.borderless)
         }
+    }
+
+    /// One repetition fewer or more, starting from the counted number, so the first press
+    /// already stores a correction. Two plain symbols rather than a `Stepper`, whose grey
+    /// block crowded everything beside it.
+    private var adjustButtons: some View {
+        HStack(spacing: 14) {
+            Button { adjust(by: -1) } label: { Image(systemName: "minus.circle") }
+                .buttonStyle(.borderless)
+                .disabled((record.trueReps ?? record.count) <= 0)
+                .accessibilityLabel(Text("One fewer"))
+            Button { adjust(by: 1) } label: { Image(systemName: "plus.circle") }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("One more"))
+        }
+        .font(.title3)
+    }
+
+    private func adjust(by step: Int) {
+        store.setTrueReps(max(0, (record.trueReps ?? record.count) + step), for: record)
     }
 
     /// A symbol and a word kept close and on one line. `Label` in a bordered button set

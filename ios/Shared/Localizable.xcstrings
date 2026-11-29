@@ -221,26 +221,6 @@
         }
       }
     },
-    "Actual %lld" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tatsächlich %lld"
-          }
-        }
-      }
-    },
-    "Actual repetitions" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tatsächliche Wiederholungen"
-          }
-        }
-      }
-    },
     "Analysing the signal …" : {
       "localizations" : {
         "de" : {
@@ -331,12 +311,22 @@
         }
       }
     },
-    "Correct" : {
+    "Confirm" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stimmt"
+            "value" : "Bestätigen"
+          }
+        }
+      }
+    },
+    "Confirmed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigt"
           }
         }
       }
@@ -701,6 +691,26 @@
         }
       }
     },
+    "One fewer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine weniger"
+          }
+        }
+      }
+    },
+    "One more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine mehr"
+          }
+        }
+      }
+    },
     "Other" : {
       "comment" : "Watch machine name: none of the listed machines",
       "extractionState" : "manual",
@@ -709,16 +719,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonstige"
-          }
-        }
-      }
-    },
-    "Other number" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere Zahl"
           }
         }
       }
