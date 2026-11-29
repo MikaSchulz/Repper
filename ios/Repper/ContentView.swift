@@ -54,7 +54,10 @@ struct ContentView: View {
 
     private var portraitLayout: some View {
         VStack(spacing: 10) {
-            modePicker
+            // Only in developer mode. Measurement mode is for marking repetitions by
+            // hand to check the counter; a switch nobody can interpret is one that gets
+            // hit by accident mid-set.
+            if session.devMode { modePicker }
 
             // Measurement mode only: the upper zone marks the top of a repetition, the
             // lower one the bottom where the load is lowest and the next begins. Two taps
@@ -83,7 +86,7 @@ struct ContentView: View {
     private var landscapeLayout: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 8) {
-                modePicker
+                if session.devMode { modePicker }
                 counterView(size: 62)
                 statsRow(compact: true)
                 // Both modes carry a label -- the exercise in training, the series in
@@ -180,7 +183,10 @@ struct ContentView: View {
     /// Shows how many taps went in, and takes the last one back after a mis-tap.
     @ViewBuilder
     private var markBadge: some View {
-        if session.isRunning || !session.manualMarks.isEmpty
+        // Measurement only. Without the tap zones there is nothing that could produce a
+        // mark, so in training this was two counters stuck at zero for the whole set.
+        if session.isMeasuring,
+           session.isRunning || !session.manualMarks.isEmpty
             || !session.manualBottoms.isEmpty {
             HStack(spacing: 6) {
                 if !session.manualMarks.isEmpty || !session.manualBottoms.isEmpty {
@@ -219,7 +225,12 @@ struct ContentView: View {
     /// go two by two.
     private func statsRow(compact: Bool) -> some View {
         Group {
-            if compact {
+            if !session.isMeasuring {
+                // Training shows what a set is: how long it took and how far the load
+                // moved. The sampling rate and the phase durations exist to judge the
+                // detector, so they appear with the mode that exists for judging it.
+                HStack(spacing: 12) { durationItem; travelItem }
+            } else if compact {
                 VStack(spacing: 4) {
                     HStack(spacing: 12) { rateItem; durationItem }
                     HStack(spacing: 12) { travelItem; phaseItem }

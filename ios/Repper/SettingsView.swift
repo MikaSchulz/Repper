@@ -31,6 +31,7 @@ struct SettingsView: View {
                 deleteSection
                 watchSection
                 demoSection
+                devSection
             }
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
@@ -201,6 +202,21 @@ struct SettingsView: View {
     }
 
     // MARK: - Demo
+
+    // MARK: - Developer mode
+
+    private var devSection: some View {
+        Section {
+            Toggle("Entwicklermodus", isOn: $session.devMode)
+        } header: {
+            Text("Entwicklermodus")
+        } footer: {
+            Text("Schaltet den Messmodus frei: zwei Tippflächen, mit denen du jede "
+                 + "Wiederholung von Hand mitmarkierst, dazu Abtastrate und "
+                 + "Phasendauern unter dem Zähler. Das dient dazu, den Zähler zu "
+                 + "prüfen — zum Training brauchst du nichts davon.")
+        }
+    }
 
     private var demoSection: some View {
         Section {

@@ -65,9 +65,28 @@ final class RepSession: ObservableObject {
         }
     }
 
+    /// Unlocks the parts of the app that exist to tune the detector rather than to
+    /// train: measurement mode, and the two diagnostic figures that go with it.
+    ///
+    /// Off by default, and turned on by hand in the settings. Someone using this to
+    /// count repetitions in a gym has no use for the sampling rate or the phase
+    /// durations, and a mode switch they cannot interpret is a mode switch they will
+    /// hit by accident mid-set.
+    @Published var devMode: Bool {
+        didSet {
+            UserDefaults.standard.set(devMode, forKey: Self.devKey)
+            // Leaving developer mode must not leave the app in a mode that is no
+            // longer reachable: the switch back would be gone with it.
+            if !devMode { isMeasuring = false }
+        }
+    }
+
     /// Measurement mode shows the two tap zones; training mode is the plain counter.
     /// Sets are archived either way -- the history exists so a mis-tap on Reset costs
     /// nothing, and that is true in both modes. So is the label.
+    ///
+    /// Reachable only in developer mode. A stored `true` from before that gate existed
+    /// is honoured, so nobody's mode silently changes under them.
     @Published var isMeasuring: Bool {
         didSet { UserDefaults.standard.set(isMeasuring, forKey: Self.measureKey) }
     }
@@ -107,6 +126,7 @@ final class RepSession: ObservableObject {
     private static let labelKey = "seriesLabel"
     private static let exerciseKey = "exerciseLabel"
     private static let measureKey = "isMeasuring"
+    private static let devKey = "devMode"
     private static let vibrateKey = "vibrateOnRep"
     private static let speakKey = "speakCount"
     private static let voiceKey = "announceVoice"
@@ -145,6 +165,11 @@ final class RepSession: ObservableObject {
         seriesLabel = UserDefaults.standard.string(forKey: Self.labelKey) ?? ""
         exerciseLabel = UserDefaults.standard.string(forKey: Self.exerciseKey) ?? ""
         isMeasuring = UserDefaults.standard.bool(forKey: Self.measureKey)
+        // Absent means the gate is new: anyone already in measurement mode was using
+        // it deliberately, so developer mode starts on for them and off for everyone
+        // else.
+        devMode = UserDefaults.standard.object(forKey: Self.devKey) as? Bool
+            ?? UserDefaults.standard.bool(forKey: Self.measureKey)
         // Absent means first launch, where the tap should be on.
         vibrateOnRep = UserDefaults.standard.object(forKey: Self.vibrateKey) as? Bool ?? true
         speakCount = UserDefaults.standard.bool(forKey: Self.speakKey)
