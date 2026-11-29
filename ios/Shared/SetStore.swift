@@ -35,6 +35,7 @@ final class SetStore: ObservableObject {
         try? text.write(to: dir.appendingPathComponent(record.rawFile), atomically: true,
                         encoding: .utf8)
         records.insert(record, at: 0)
+        writeSummary(for: record)
         trim()
         save()
     }
@@ -50,6 +51,7 @@ final class SetStore: ObservableObject {
             try? FileManager.default.copyItem(at: source, to: destination)
         }
         records.insert(record, at: 0)
+        writeSummary(for: record)
         trim()
         save()
     }
@@ -60,6 +62,7 @@ final class SetStore: ObservableObject {
         guard let i = records.firstIndex(where: { $0.id == record.id }) else { return }
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         records[i].note = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        writeSummary(for: records[i])
         save()
     }
 
@@ -88,25 +91,28 @@ final class SetStore: ObservableObject {
         records[i].manualMarks = tops.sorted().map { ($0 * 1000).rounded() / 1000 }
         records[i].manualBottoms = bottoms.sorted().map { ($0 * 1000).rounded() / 1000 }
         records[i].trueReps = tops.isEmpty ? nil : tops.count
+        writeSummary(for: records[i])
         save()
     }
 
     func setTrueReps(_ value: Int?, for record: SetRecord) {
         guard let i = records.firstIndex(where: { $0.id == record.id }) else { return }
         records[i].trueReps = value
+        writeSummary(for: records[i])
         save()
     }
 
     func delete(_ record: SetRecord) {
         try? FileManager.default.removeItem(at: rawURL(for: record))
+        try? FileManager.default.removeItem(at: summaryURL(for: record))
         records.removeAll { $0.id == record.id }
         save()
     }
 
     /// Wipes the whole history in one go. A data-collection session leaves dozens of
     /// sets behind, and swiping them away one row at a time is its own small chore.
-    /// Clearing the directory rather than just the records also takes the
-    /// `summary_*.json` files that single-set exports leave lying around.
+    /// Clearing the directory rather than just the records also takes anything left
+    /// beside them, such as summaries of sets that no longer exist.
     func deleteAll() {
         let fm = FileManager.default
         let contents = (try? fm.contentsOfDirectory(at: dir,
@@ -119,16 +125,24 @@ final class SetStore: ObservableObject {
     }
 
     /// Raw CSV plus a summary of every variant, ready to hand to the analysis scripts.
+    ///
+    /// Reads nothing and writes nothing: a `ShareLink` builds its items every time its
+    /// row is drawn, and this used to write the summary on each of those calls. The
+    /// summary is kept current by `writeSummary` whenever a set changes instead.
     func exportURLs(for record: SetRecord) -> [URL] {
-        var urls = [rawURL(for: record)]
-        let summary = dir.appendingPathComponent("summary_\(record.rawFile).json")
+        [rawURL(for: record), summaryURL(for: record)]
+    }
+
+    private func summaryURL(for record: SetRecord) -> URL {
+        dir.appendingPathComponent("summary_\(record.rawFile).json")
+    }
+
+    private func writeSummary(for record: SetRecord) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        if let data = try? encoder.encode(record), (try? data.write(to: summary)) != nil {
-            urls.append(summary)
-        }
-        return urls
+        guard let data = try? encoder.encode(record) else { return }
+        try? data.write(to: summaryURL(for: record), options: .atomic)
     }
 
     /// Everything in one file: every raw CSV plus a single index carrying the counts,
@@ -186,6 +200,7 @@ final class SetStore: ObservableObject {
         while records.count > limit {
             if let dropped = records.popLast() {
                 try? FileManager.default.removeItem(at: rawURL(for: dropped))
+                try? FileManager.default.removeItem(at: summaryURL(for: dropped))
             }
         }
     }
@@ -203,11 +218,16 @@ final class SetStore: ObservableObject {
         decoder.dateDecodingStrategy = .iso8601
         if let all = try? decoder.decode([SetRecord].self, from: data) {
             records = all
-            return
+        } else {
+            // One unreadable entry must not take the rest of the history with it.
+            let items = (try? decoder.decode([FailableRecord].self, from: data)) ?? []
+            records = items.compactMap(\.value)
         }
-        // One unreadable entry must not take the rest of the history with it.
-        let items = (try? decoder.decode([FailableRecord].self, from: data)) ?? []
-        records = items.compactMap(\.value)
+        // Sets stored before summaries were kept current have none yet.
+        for record in records
+        where !FileManager.default.fileExists(atPath: summaryURL(for: record).path) {
+            writeSummary(for: record)
+        }
     }
 
     /// Decodes a record, or nothing, without failing the surrounding array.

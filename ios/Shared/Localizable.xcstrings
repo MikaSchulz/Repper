@@ -301,6 +301,16 @@
         }
       }
     },
+    "Curve" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurve"
+          }
+        }
+      }
+    },
     "Delete all %lld sets?" : {
       "localizations" : {
         "de" : {

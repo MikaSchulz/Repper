@@ -4,7 +4,15 @@ import SwiftUI
 /// signal to export. The hand-typed count is the reference the thresholds get tuned to.
 struct HistoryView: View {
     @ObservedObject var store: SetStore
+    /// Sharing is for handing recordings to the Mac, like the export in Settings, and
+    /// shows only where that does.
+    var devMode = false
     @Environment(\.dismiss) private var dismiss
+    /// The set whose curve is open. Navigation goes by value from a button of its own:
+    /// with the whole row as a `NavigationLink`, every tap that missed the note field,
+    /// the stepper or the share button opened the editor, and the share button never
+    /// received its tap at all.
+    @State private var opened: SetRecord.ID?
 
     var body: some View {
         NavigationStack {
@@ -19,21 +27,19 @@ struct HistoryView: View {
                 } else {
                     List {
                         ForEach(store.records) { record in
-                            if record.isWrist {
-                                SetRow(record: record, store: store)
-                            } else {
-                                // A wrist recording carries gravity-free acceleration and
-                                // attitude; the stack pipeline would draw nonsense for it,
-                                // so it stays a list row.
-                                NavigationLink {
-                                    SetDetailView(record: record, store: store)
-                                } label: {
-                                    SetRow(record: record, store: store)
-                                }
-                            }
+                            // A wrist recording carries gravity-free acceleration and
+                            // attitude; the stack pipeline would draw nonsense for it, so
+                            // it gets no curve.
+                            SetRow(record: record, store: store, devMode: devMode,
+                                   open: record.isWrist ? nil : { opened = record.id })
                         }
                         .onDelete { indexSet in
                             indexSet.map { store.records[$0] }.forEach(store.delete)
+                        }
+                    }
+                    .navigationDestination(item: $opened) { id in
+                        if let record = store.records.first(where: { $0.id == id }) {
+                            SetDetailView(record: record, store: store)
                         }
                     }
                 }
@@ -43,7 +49,7 @@ struct HistoryView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
-                if !store.records.isEmpty {
+                if devMode, !store.records.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         ShareLink(items: store.records.flatMap { store.exportURLs(for: $0) }) {
                             Label("Export all", systemImage: "square.and.arrow.up")
@@ -58,6 +64,9 @@ struct HistoryView: View {
 private struct SetRow: View {
     let record: SetRecord
     @ObservedObject var store: SetStore
+    let devMode: Bool
+    /// Opens the set's curve; nil for a recording that has none.
+    let open: (() -> Void)?
     @State private var note: String = ""
 
     var body: some View {
@@ -115,6 +124,17 @@ private struct SetRow: View {
                         .font(.title3.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(colorForCount)
                     Spacer()
+                    if let open {
+                        // Borderless, or the list row would take the tap for itself.
+                        Button(action: open) {
+                            HStack(spacing: 4) {
+                                Text("Curve")
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.subheadline)
+                        }
+                        .buttonStyle(.borderless)
+                    }
                 }
             }
 
@@ -136,8 +156,11 @@ private struct SetRow: View {
 
                 Spacer()
 
-                ShareLink(items: store.exportURLs(for: record)) {
-                    Image(systemName: "square.and.arrow.up")
+                if devMode {
+                    ShareLink(items: store.exportURLs(for: record)) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
