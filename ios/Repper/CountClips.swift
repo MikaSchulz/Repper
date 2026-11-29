@@ -12,22 +12,36 @@ import Foundation
 final class CountClips {
 
     /// The voice the clips were rendered with, for the settings sheet. A recording is
-    /// worth choosing by the voice in it, not by the word "Aufnahme".
+    /// worth choosing by the voice in it, not by the word "Recording".
     let voiceName: String
     /// The highest number rendered. Past it the synthesiser takes over: sets that long
     /// are rare enough not to be worth carrying the files for.
     private let highest: Int
+    /// The language the clips speak, as it appears in their file names.
+    private let language: String
 
     private var players: [Int: AVAudioPlayer] = [:]
 
-    /// Fails when the clips were never rendered into the bundle, which is the normal
-    /// state of a fresh checkout — the script writes them, git does not carry them.
+    /// The clips in the language the app is running in.
+    ///
+    /// Fails when none were rendered for it, which is the normal state of a fresh
+    /// checkout — the script writes them, git does not carry them — and of a language
+    /// whose clips simply have not been made yet. Either way the caller falls back to
+    /// the synthesiser, so the count is never silent, and never in the wrong language:
+    /// German numbers under an English interface would read as a bug, not a voice.
     init?() {
-        guard let manifest = Bundle.main.url(forResource: "counts", withExtension: "json"),
+        // The language the app actually runs in, not the phone's: an English phone
+        // running the German app should hear German, because that is what it reads.
+        let language = Bundle.main.preferredLocalizations.first
+            .map { Locale(identifier: $0).language.languageCode?.identifier ?? $0 }
+            ?? "en"
+        guard let manifest = Bundle.main.url(forResource: "counts-\(language)",
+                                             withExtension: "json"),
               let data = try? Data(contentsOf: manifest),
               let parsed = try? JSONDecoder().decode(Manifest.self, from: data),
               parsed.max > 0
         else { return nil }
+        self.language = language
         voiceName = parsed.voice
         highest = parsed.max
     }
@@ -41,7 +55,7 @@ final class CountClips {
     func player(for number: Int) -> AVAudioPlayer? {
         guard number >= 1, number <= highest else { return nil }
         if let cached = players[number] { return cached }
-        guard let url = Bundle.main.url(forResource: "count-\(number)",
+        guard let url = Bundle.main.url(forResource: "count-\(language)-\(number)",
                                         withExtension: "m4a"),
               let player = try? AVAudioPlayer(contentsOf: url)
         else { return nil }

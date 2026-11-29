@@ -9,62 +9,80 @@
 # of depending on whether its owner ever downloaded a voice; and the quality is paid
 # for here, once, rather than by the phone in the middle of a set.
 #
-# The voice is whatever you give it, so a better one is a re-run rather than a rewrite:
+# One set of clips per language. The locale decides which installed voices are
+# candidates, and its language part names the files (count-de-12.m4a, counts-de.json);
+# the app plays the set that matches the language it is running in, and falls back to
+# the synthesiser for a language that has none. English is rendered as en_US: the clips
+# are one fixed recording, and en-US is the dialect the app falls back to for English.
 #
-#   scripts/render_counts.sh                    # best installed German voice
-#   scripts/render_counts.sh "Anna (Premium)"   # after downloading one in System Settings
-#   scripts/render_counts.sh "Markus (Premium)" 80
+#   scripts/render_counts.sh de_DE                      # best installed German voice
+#   scripts/render_counts.sh de_DE "Anna (Premium)"
+#   scripts/render_counts.sh en_US "Ava (Premium)" 80   # up to 80 instead of 50
 #
-# Premium voices are downloaded under System Settings › Accessibility › Spoken Content ›
-# System Voice › Manage Voices. Nothing here can install them, and `say` only offers what
-# is installed, so the pick below is made from that.
+# Premium voices are downloaded under System Settings › Accessibility › Read & Speak ›
+# System voice › (i). Nothing here can install them, and `say` only offers what is
+# installed, so the pick below is made from that.
 
 set -euo pipefail
 
+locale="${1:?usage: render_counts.sh <locale, e.g. de_DE or en_US> [voice] [max]}"
+lang="${locale%%_*}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out="$repo/ios/Repper/Counts"
-max="${2:-50}"
+max="${3:-50}"
 
-# Eloquence ships a row of cartoon voices (Grandma, Rocko) that `say` labels
-# "(German (Germany))", and they are no one's idea of a training partner. Premium beats
-# enhanced beats whatever is left, which on an untouched Mac is compact Anna.
+# Premium beats enhanced. Without either, the plain system voice for the locale rather
+# than whatever sorts first: for English that would be a novelty voice like "Albert"
+# or "Bad News", and for German one of the Eloquence cartoons.
 pick_voice() {
-    local german
-    german="$(say -v '?' | grep ' de_DE ' | sed 's/  *de_DE.*//' \
-              | grep -v '(German (Germany))' || true)"
+    local installed
+    installed="$(say -v '?' | grep " $locale " | sed "s/  *$locale .*//" || true)"
     for tier in '(Premium)' '(Enhanced)'; do
         local hit
-        hit="$(grep -F "$tier" <<< "$german" | head -1 || true)"
+        hit="$(grep -F "$tier" <<< "$installed" | head -1 || true)"
         [ -n "$hit" ] && { printf '%s' "$hit"; return; }
     done
-    head -1 <<< "$german"
+    case "$locale" in
+        de_DE) printf 'Anna' ;;
+        en_US) printf 'Samantha' ;;
+        en_GB) printf 'Daniel' ;;
+        *)     head -1 <<< "$installed" ;;
+    esac
 }
 
-voice="${1:-$(pick_voice)}"
-[ -n "$voice" ] || { echo "No German voice installed." >&2; exit 1; }
+voice="${2:-$(pick_voice)}"
+[ -n "$voice" ] || { echo "No $locale voice installed." >&2; exit 1; }
 
 case "$voice" in
     *'(Premium)'|*'(Enhanced)') ;;
     *) echo "Note: '$voice' is a compact voice — the clips will sound like the phone"
-       echo "      already does. Download a premium German voice under System Settings >"
-       echo "      Accessibility > Spoken Content > System Voice > Manage Voices, then"
-       echo "      re-run this with its name to get the point of the exercise." ;;
+       echo "      already does. Download a premium $locale voice under System Settings >"
+       echo "      Accessibility > Read & Speak > System voice > (i), then re-run this"
+       echo "      with its name to get the point of the exercise." ;;
 esac
 
-rm -rf "$out"
 mkdir -p "$out"
+# Only this language's clips: the other languages' sets live in the same folder.
+rm -f "$out"/count-"$lang"-*.m4a "$out/counts-$lang.json"
+# Leftovers from before the clips were kept per language.
+rm -f "$out"/count-[0-9]*.m4a "$out/counts.json"
+
+# 24 kHz rather than `say`'s 22.05 kHz default: the common rate for neural voices, so
+# nothing is resampled away, and plenty for a phone speaker reading out one word.
 for n in $(seq 1 "$max"); do
-    say -v "$voice" -o "$out/count-$n.m4a" --file-format=m4af --data-format=aac "$n"
+    say -v "$voice" -o "$out/count-$lang-$n.m4a" \
+        --file-format=m4af --data-format=aac@24000 "$n"
 done
 
 # Recorded next to the clips rather than in a comment here: the app reads it to know how
-# far the clips go, so re-rendering with a different range needs no code change.
-cat > "$out/counts.json" <<JSON
+# far the clips go and which voice is in them, so a re-render needs no code change.
+cat > "$out/counts-$lang.json" <<JSON
 {
   "voice": "$voice",
+  "locale": "$locale",
   "max": $max
 }
 JSON
 
-printf 'Rendered %s clips with "%s" into %s (%s)\n' \
-    "$max" "$voice" "${out#"$repo"/}" "$(du -sh "$out" | cut -f1)"
+printf 'Rendered %s %s clips with "%s" into %s\n' \
+    "$max" "$locale" "$voice" "${out#"$repo"/}"
