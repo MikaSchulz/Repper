@@ -126,7 +126,6 @@ struct ContentView: View {
                      manualMarks: session.manualMarkIndices,
                      manualBottoms: session.manualBottomIndices)
             .frame(maxHeight: .infinity)
-            .overlay(alignment: .topTrailing) { markBadge }
             .overlay {
                 if session.isMeasuring {
                     VStack(spacing: 0) {
@@ -139,6 +138,10 @@ struct ContentView: View {
                     }
                 }
             }
+            // Over the tap zones, not under them: a later overlay lies on top, and with
+            // the badge first the undo button was drawn under the upper zone, which
+            // took its taps -- undo added a top mark instead of taking one back.
+            .overlay(alignment: .topTrailing) { markBadge }
     }
 
     private func tapZone(_ title: LocalizedStringKey, _ symbol: String, _ tint: Color,
