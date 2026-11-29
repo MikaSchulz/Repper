@@ -195,12 +195,11 @@ PYTHONPATH=src python3 -m repper.cli samples/real/set_20261126T164029.csv --verb
 ```
 src/repper/pipeline.py   the pipeline, plain numpy
 src/repper/synth.py      synthetic sets with ground truth
-src/repper/wrist.py      a separate detector for wrist recordings
 src/repper/io.py         load CSV/JSON recordings, including .gz
 src/repper/cli.py        PYTHONPATH=src python3 -m repper.cli <file>
 scripts/                 fetch_reference, reference_stats, validate_synthetic,
-                         make_fixtures, evaluate_exports, analyze_wrist,
-                         render_icon, render_counts
+                         make_fixtures, evaluate_exports, render_icon,
+                         render_counts
 test/fixtures/           synthetic, generated, not in version control
 test/real/               real recordings with hand counts, gzipped: the 189 s set
                          that found the length dependence, and the 102 s still
@@ -252,27 +251,6 @@ shows the count and ticks once per repetition, and start, stop and reset work fr
 either side. **Watch on the stack** — the watch comes off the wrist, lies on the stack
 and counts on its own. For that it starts an `HKWorkoutSession`, or watchOS suspends it
 as soon as the wrist drops. It can also mark repetitions by hand, like the phone.
-
-### Counting from the wrist
-
-Not included: counting in real time with the watch **on the wrist**. The magnitude trick
-assumes rigid one-dimensional movement along the gravity axis, and a rotating wrist on a
-curved path violates both. `src/repper/wrist.py` is the offline detector for wrist
-recordings — apply the attitude, rotate acceleration into the world frame, integrate and
-de-drift per axis, take the speed — and `scripts/wrist_prototype.py` shows why it is
-needed:
-
-| plane of movement | true | stack counter | speed counter |
-|---|---|---|---|
-| vertical (curl) | 10 | 10 | 10 |
-| 45° | 10 | 10 | 10 |
-| 75° | 10 | **4** | 10 |
-| horizontal (fly) | 10 | **5** | 10 |
-
-It is not the rotation of the watch that breaks the stack method — `|f|` is invariant
-under rotation — it is the **direction**. Move horizontally and
-`|f| = sqrt(g² + a²) ≈ g + a²/2g`: the signal squared, rectified, and shrunk by a factor
-of twenty.
 
 ---
 
