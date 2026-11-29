@@ -86,10 +86,14 @@ final class Feedback {
     /// The audio session was claimed to play a sample in the settings sheet rather than
     /// for a set, so it is handed back when the sheet closes.
     private var sessionIsForPreview = false
+    /// Bumped by every `prepare`, so a release waiting for the last number to finish can
+    /// tell that a new set has claimed the voice in the meantime and leave it alone.
+    private var claims = 0
 
     /// Warms up the taptic engine so the first repetition is not the sluggish one, and
     /// claims an audio session that mixes rather than interrupting whatever is playing.
     func prepare() {
+        claims += 1
         #if canImport(UIKit)
         impact.prepare()
         #endif
@@ -107,6 +111,31 @@ final class Feedback {
             try? AVAudioSession.sharedInstance().setActive(false, options:
                                                             .notifyOthersOnDeactivation)
         }
+    }
+
+    /// The set has ended: let the last number be heard, then hand the session back.
+    ///
+    /// Stop confirms the repetition finished just before it, and that number is on its
+    /// way through the audio queue when Stop returns. `release` would cut it off, so
+    /// this one queues behind it and waits for the voice to fall silent.
+    func finish() {
+        let claim = claims
+        audioQueue.async { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.releaseWhenQuiet(claim, tries: 15) }
+            }
+        }
+    }
+
+    private func releaseWhenQuiet(_ claim: Int, tries: Int) {
+        guard claim == claims else { return }             // a new set has started
+        if voice.isSpeaking && tries > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                MainActor.assumeIsolated { self?.releaseWhenQuiet(claim, tries: tries - 1) }
+            }
+            return
+        }
+        release()
     }
 
     /// One confirmed repetition.

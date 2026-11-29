@@ -350,7 +350,7 @@ final class RepSession: ObservableObject {
         drainInbox()
         counter.finish()
         refresh()
-        feedback.release()
+        feedback.finish()              // lets the number refresh just announced be heard
         archiveIfNeeded()
     }
 
