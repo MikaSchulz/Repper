@@ -10,18 +10,23 @@ xcuserdata/
 *.xcuserstate
 build/
 DerivedData/
+**/xcshareddata/swiftpm/
 
-# lokaler HTTPS-Server für den Web-Prototyp
-.certs/
-
-# Referenzdaten: 2,4 MB, jederzeit nachladbar
+# Reference tables: 2.4 MB, fetched on demand
 #   python3 scripts/fetch_reference.py
 data/*.tab
 
-# synthetische Testaufnahmen: deterministisch erzeugt
+# Synthetic fixtures: generated, deterministic
 #   python3 scripts/make_fixtures.py
 test/fixtures/
 
-# Vorgerenderte Zahlen-Ansagen: 1,9 MB, mit einer Stimme nach Wahl neu zu erzeugen
+# Pre-rendered spoken numbers: 1.9 MB, re-cut with a voice of your choosing
 #   scripts/render_counts.sh "Anna (Premium)"
 ios/Repper/Counts/
+
+# Recordings pulled off a phone, kept until they are scored and committed
+samples/incoming/
+
+# Left over from the browser prototype's HTTPS server, which is gone. Holds a
+# self-signed certificate and its private key; safe to delete.
+.certs/
