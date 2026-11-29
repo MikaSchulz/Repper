@@ -69,46 +69,45 @@ private struct SetRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // What the set was comes first, because that is what tells sets apart; when
-            // it was and the two actions share the line under it. Carried over from the
-            // series label when the set was recorded, editable afterwards: a mislabelled
-            // recording is worse than an unlabelled one.
-            TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
-                                           : "Which exercise? (e.g. Lat Pulldown 60 kg)",
-                      text: $note, axis: .vertical)
-                .font(.headline)
-                .lineLimit(1...3)
-                .textFieldStyle(.plain)
-                .onAppear { note = record.note ?? "" }
-                .onChange(of: record.note) { _, new in
-                    if new ?? "" != note { note = new ?? "" }
-                }
-                // Saved on every keystroke, not on submit: tapping away from the field
-                // is the normal way to leave it, and that must not drop the text.
-                .onChange(of: note) { _, new in store.setNote(new, for: record) }
-                .submitLabel(.done)
-
-            HStack(spacing: 8) {
-                Text(verbatim: "\(record.shortDate) · \(record.duration.fixed(0)) s")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
+            // What the set was comes first, because that is what tells sets apart, with
+            // the two actions at the top right where they line up from row to row.
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                // Carried over from the series label when the set was recorded, editable
+                // afterwards: a mislabelled recording is worse than an unlabelled one.
+                TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
+                                               : "Which exercise? (e.g. Lat Pulldown 60 kg)",
+                          text: $note, axis: .vertical)
+                    .font(.headline)
+                    .lineLimit(1...3)
+                    .textFieldStyle(.plain)
+                    .onAppear { note = record.note ?? "" }
+                    .onChange(of: record.note) { _, new in
+                        if new ?? "" != note { note = new ?? "" }
+                    }
+                    // Saved on every keystroke, not on submit: tapping away from the field
+                    // is the normal way to leave it, and that must not drop the text.
+                    .onChange(of: note) { _, new in store.setNote(new, for: record) }
+                    .submitLabel(.done)
                 // Every control in a row carries a button style of its own: without one
-                // the list row takes the tap for itself.
+                // the list row takes the tap for itself. Borderless, so no grey frames.
                 if let open {
                     Button(action: open) {
-                        iconText("pencil", Text("Edit"))
+                        Image(systemName: "pencil")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("Edit"))
                 }
                 ShareLink(items: store.exportURLs(for: record)) {
                     Image(systemName: "square.and.arrow.up")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.borderless)
             }
+            .font(.body)
+
+            Text(verbatim: "\(record.shortDate) · \(record.duration.fixed(0)) s")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
 
             if hasChips {
                 // One line if they fit, one under the other if they do not: four
@@ -181,8 +180,7 @@ private struct SetRow: View {
             } label: {
                 Text("Other number").lineLimit(1).fixedSize()
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.borderless)
             Button {
                 store.setTrueReps(record.count, for: record)
             } label: {
