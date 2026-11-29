@@ -64,6 +64,9 @@ private struct SetRow: View {
     /// Opens the set in the editor; nil for a recording that has none.
     let open: (() -> Void)?
     @State private var note: String = ""
+    /// The figure while it is being corrected and not yet confirmed. nil shows what is
+    /// stored: the confirmed count, or the counted one.
+    @State private var draft: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -120,78 +123,78 @@ private struct SetRow: View {
                 Text("Raw recording with orientation — analysed on the computer, not counted here.")
                     .font(.caption2).foregroundStyle(.secondary)
             } else {
-                // The figure and the two corrections on the left, the verdict alone on
-                // the right. The figure is the actual count once one is set, and the
-                // counted one until then.
+                // The figure on the left, one control on the right: - and + correct the
+                // figure, the circle confirms it. The figure is the actual count once
+                // one is set, the counted one until then.
                 HStack(alignment: .center, spacing: 14) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(record.trueReps ?? record.count)")
+                        Text("\(shown)")
                             .font(.title2.weight(.semibold)).monospacedDigit()
                             .foregroundStyle(colorForCount)
-                        if let truth = record.trueReps, truth != record.count {
+                        if shown != record.count {
                             Text("\(record.count) counted")
                                 .font(.caption2).foregroundStyle(.secondary)
                         } else {
                             Text("counted").font(.caption2).foregroundStyle(.secondary)
                         }
                     }
-                    // One width for every row, so the corrections line up down the list.
-                    .frame(minWidth: 76, alignment: .leading)
-                    adjustButtons
                     Spacer(minLength: 8)
-                    confirmToggle
+                    countControl
                 }
             }
         }
         .padding(.vertical, 4)
     }
 
-    /// Whether the count is settled. One tap confirms the counted number; tapping the
-    /// green "Confirmed" takes it back to unknown. A correction with the buttons on the
-    /// left is a confirmation too, since it says what the count really was.
-    ///
-    /// Blue asks, green answers: a filled green button for the question looked as if it
-    /// had already been pressed.
-    @ViewBuilder
-    private var confirmToggle: some View {
-        if record.trueReps == nil {
-            Button {
-                store.setTrueReps(record.count, for: record)
-            } label: {
-                iconText("checkmark", Text("Confirm")).fontWeight(.semibold)
-            }
-            .buttonStyle(.borderless)
+    private var shown: Int { draft ?? record.trueReps ?? record.count }
+    private var confirmed: Bool { record.trueReps != nil && draft == nil }
+
+    /// One control in the shape of a stepper: - and + correct the figure, the circle at
+    /// the end confirms it, like a radio button. A correction switches the circle off
+    /// again and takes back what was confirmed, so a figure is only ever stored as the
+    /// true count once it has been confirmed as it stands. A correct count takes one
+    /// tap on the circle, a count one off a tap on - or + and one on the circle.
+    private var countControl: some View {
+        HStack(spacing: 0) {
+            segment(Image(systemName: "minus"), label: Text("One fewer")) { correct(by: -1) }
+                .disabled(shown <= 0)
+            Divider().frame(height: 18)
+            segment(Image(systemName: "plus"), label: Text("One more")) { correct(by: 1) }
+            Divider().frame(height: 18)
+            segment(Image(systemName: confirmed ? "checkmark.circle.fill" : "circle"),
+                    label: confirmed ? Text("Confirmed") : Text("Confirm")) { toggleConfirmed() }
+                .foregroundStyle(confirmed ? Color.green : Color.secondary)
+        }
+        .background(Color(.tertiarySystemFill), in: Capsule())
+    }
+
+    private func segment(_ image: Image, label: Text,
+                         action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            image
+                .font(.body.weight(.medium))
+                .frame(width: 46, height: 34)
+                .contentShape(Rectangle())
+        }
+        // A button style of its own, or the list row takes the tap for itself.
+        .buttonStyle(.borderless)
+        .tint(.primary)
+        .accessibilityLabel(label)
+    }
+
+    private func correct(by step: Int) {
+        draft = max(0, shown + step)
+        if record.trueReps != nil { store.setTrueReps(nil, for: record) }
+    }
+
+    private func toggleConfirmed() {
+        if confirmed {
+            draft = shown                       // the figure stays, the confirmation goes
+            store.setTrueReps(nil, for: record)
         } else {
-            Button {
-                store.setTrueReps(nil, for: record)
-            } label: {
-                iconText("checkmark.circle.fill", Text("Confirmed"))
-                    .foregroundStyle(.green)
-            }
-            .buttonStyle(.borderless)
+            store.setTrueReps(shown, for: record)
+            draft = nil
         }
-    }
-
-    /// One repetition fewer or more, starting from the counted number, so the first press
-    /// already stores a correction, which is also a confirmation.
-    private var adjustButtons: some View {
-        Stepper("Actual", value: Binding(
-            get: { record.trueReps ?? record.count },
-            set: { store.setTrueReps(max(0, $0), for: record) }
-        ), in: 0...100)
-        .labelsHidden()
-        .fixedSize()
-    }
-
-    /// A symbol and a word kept close and on one line. `Label` in a bordered button set
-    /// them a wide gap apart and let the word break.
-    private func iconText(_ symbol: String, _ text: Text) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol)
-            text
-        }
-        .lineLimit(1)
-        .fixedSize()
     }
 
     private var hasChips: Bool {
@@ -229,9 +232,10 @@ private struct SetRow: View {
             .background(tint.opacity(0.25), in: Capsule())
     }
 
-    /// Green once the count matches what was tapped in, orange when it does not.
+    /// Green once a confirmed count matches the counted one, orange when it does not,
+    /// plain while nothing is confirmed.
     private var colorForCount: Color {
-        guard let truth = record.trueReps else { return .primary }
+        guard confirmed, let truth = record.trueReps else { return .primary }
         return record.count == truth ? .green : .orange
     }
 }

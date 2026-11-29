@@ -691,6 +691,26 @@
         }
       }
     },
+    "One fewer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine weniger"
+          }
+        }
+      }
+    },
+    "One more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine mehr"
+          }
+        }
+      }
+    },
     "Other" : {
       "comment" : "Watch machine name: none of the listed machines",
       "extractionState" : "manual",
