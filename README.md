@@ -1,275 +1,323 @@
 # Repper
 
-Wiederholungszählung aus Smartphone-Beschleunigungsdaten auf dem Gewichtsblock.
-Geschwindigkeitsdomäne, nach Viecelli et al. 2020 (`10.1371/journal.pone.0235156`).
+Counting gym repetitions from a smartphone accelerometer lying on a machine's weight
+stack. Velocity domain, after Viecelli et al. 2020 (`10.1371/journal.pone.0235156`).
 
-Enthalten: die Pipeline in Python, ein Port derselben Pipeline in JavaScript für den
-Live-Zähler im Browser, ein Generator für synthetische Sätze mit Ground Truth, Tests
-für beide Implementierungen, ein HTTPS-Server für den Handy-Prototyp.
+What is here: the pipeline in Python, the same pipeline ported to JavaScript for a
+browser counter and to Swift for the app, a generator for synthetic sets with ground
+truth, 38 real recordings with hand-tapped ground truth, tests for all three
+implementations, and an iPhone app with a watch companion.
 
-Abhängigkeiten: Python 3.10+ mit numpy. Node (nur für den JS-Test). Sonst nichts.
+Dependencies: Python 3.10+ with numpy. Node, for the JavaScript test only. Xcode, for
+the app. Nothing else.
 
-## Branches
+## What this branch holds
 
-`main` enthält **nur das Verfahren aus dem Paper**: Jeder Peak in der Geschwindigkeit ist
-eine Wiederholung, nichts wird abgewogen. Das zählt auch mit, was keine Wiederholung ist
-— das Hochnehmen des Blocks in die Startposition, oder eine Wiederholung, die nur halb
-hochkommt (siehe `TestKnownLimits`). Dafür ist es klein, nachvollziehbar und auf sauberen
-Sätzen zuverlässig.
+`main` used to hold only the method as published — every peak in the velocity is a
+repetition, nothing weighed. It now holds the whole thing: the counting rule that
+replaced peak detection, the recordings that forced it, the measurement mode that
+produced them, and the app. The `full` and `baseline` branches are older attempts at the
+same ground and are not maintained.
 
-Alles, was darüber hinausgeht, liegt auf eigenen Branches und wird dort an echten Daten
-geprüft, bevor es hier landet:
+The published rule is still the thing to beat, and it is still in the history at
+`8be5d9a` if you want to run it.
 
-| Branch | Inhalt |
+## How a repetition is counted
+
+```
+magnitude -> Hampel -> clean timestamps and resample -> subtract gravity (median)
+          -> integrate once -> polynomial detrend (order follows length)
+          -> moving average -> re-centre on a 20 s baseline
+          -> positive lobes, kept by travel -> phases from zero crossings
+```
+
+A repetition is **one positive velocity lobe bounded by zero crossings**, and the
+integral of that lobe is how far the load travelled. A lobe counts when its travel
+reaches 45 % of the set median (`travel_frac`), so the scale comes from the exercise
+being done rather than from a constant.
+
+### Departures from the paper, each measured
+
+- **Gravity removed as a constant median**, not as a moving baseline. A moving baseline
+  is a high-pass filter; at a 4 s window it costs 37 % of F-score on 8 s repetitions,
+  because the ripple it leaves creates peaks of its own. The drift is handled instead by
+  the polynomial fit in the velocity domain.
+
+- **Detrend order follows the recording's length**, one degree per 30 s, minimum 2
+  (`auto_detrend_order`). Order 2 comes from the live counter, which never sees more
+  than 60 s. Offline a whole set goes in at once, and past three minutes a parabola no
+  longer follows the integration drift: the repetitions sit on the residual slope and
+  lose their prominence. On a 189 s set with 52 tapped repetitions, order 2 counts 49
+  and order 6 counts all 52. Anything under 60 s stays at order 2, so the offline
+  pipeline and the live counter compute the same thing on every window the counter sees.
+
+- **Lobes, not peaks.** A peak detector returns 47 peaks for 13 repetitions at an 8 s
+  cadence: a slow repetition has structure inside it, and every bump in that structure
+  is a peak. Recordings above and below the 60 s window break the same way, so it is the
+  tempo and not the window.
+
+- **The zero line is local.** Counting lobes alone cost 27 repetitions on a 149 s set of
+  70 fast ones — 54 lobes for 70 repetitions — because the residual offset left by the
+  detrend held consecutive repetitions above zero so they never separated. Re-centring
+  the velocity on a 20 s moving average puts the zero line where the movement is.
+
+- **Commits that share one whole lobe collapse to the first.** This is what lets the
+  counter revise an early mistake without discarding the evidence it has accumulated
+  since. The first repetitions are the ones that identify the movement, so being wrong
+  about them and staying wrong is worse than being wrong and recovering.
+
+- **The idle guard reads velocity, not acceleration.** It used to compare movement-band
+  energy to residual energy on acceleration, and slow movement has little acceleration
+  by its nature, so the ratio ran backwards on the two cases it existed to tell apart: a
+  genuine stack set scored 0.44 and was thrown away, a phone untouched for 102 s scored
+  0.66 and counted 16. Velocity separates those two by a factor of eighteen. The guard
+  is now the velocity p90 against `min_velocity`, default 0.02 m/s.
+
+Defaults: `min_rep_s=0.6`, `travel_frac=0.45`, `baseline_span_s=20.0`,
+`min_velocity=0.02`, `smooth_s=0.25`, `hampel_s=0.10`, detrend order automatic.
+
+They sit at the centre of their plateau rather than at an optimum found on these files.
+An ablation also removed three rules that earned nothing, and they are not coming back.
+
+---
+
+## Three corrections to the handout
+
+**1. The raw data is not published.** Both Dataverse datasets (`10.7910/DVN/R3ZKYH`,
+1.9 MB; `10.7910/DVN/A6QHLF`, 0.6 MB) contain one table each of **phase durations in
+milliseconds** — per subject, machine, set and contraction, scored by two video raters
+and two smartphones. No acceleration signal, no time series. The paper links no code
+repository either, only the pseudocode in S1. Step 1 of the proposal — "rebuild the
+pipeline and reproduce the 0.16 % at the desk" — cannot be done with these files.
+
+What the data does give is the real cadence distribution, which is used here to set
+thresholds and to make synthetic signals realistic (`scripts/reference_stats.py`,
+`src/repper/synth.py`).
+
+**2. `acceleration` without gravity destroys the algorithm.** The magnitude trick only
+works on the *raw* signal:
+
+```
+f = a_device - g   ->   |f| = g + a_axis       (axis parallel to gravity)
+```
+
+The magnitude carries the sign of the direction of travel, which is why the phone's
+orientation does not matter. Subtract gravity first (`userAcceleration`,
+`DeviceMotionEvent.acceleration`) and the magnitude `|a|` gives only the absolute value:
+the integral then runs away monotonically instead of swinging about zero, and there is
+nothing left to find. So `accelerationIncludingGravity` or `CMAccelerometerData`, and
+the gravity offset comes off *after* the magnitude.
+
+For data that only exists gravity-free there is `gravity_removed=True`, which takes the
+axis with the largest excursion and gives up orientation independence.
+
+**3. The minimum spacing has to go below 0.84 s.** The handout assumes 2–4 s per
+repetition. The fastest repetition in the reference data takes **1.44 s** (2020 study, 9
+machines, 60 % 1RM) or **0.84 s** (2021 tempo study). Default here: `min_rep_s = 0.6`.
+
+---
+
+## Results
+
+### Synthetic sets, known ground truth
+
+9 machines × 5 sets × 10 repetitions per tempo at 100 Hz, the rate Core Motion gives,
+cadences drawn from the reference distributions:
+
+| tempo | precision | recall | F | error | rep timing bias | LoA |
+|---|---|---|---|---|---|---|
+| self-paced (60 % 1RM) | 1.0000 | 1.0000 | 1.0000 | 0.00 % | −0.000 s | ±0.05 s |
+| fast (~1 s/rep) | 1.0000 | 1.0000 | 1.0000 | 0.00 % | +0.000 s | ±0.01 s |
+| slow (~8 s/rep) | 1.0000 | 1.0000 | 1.0000 | 0.00 % | +0.007 s | ±0.42 s |
+
+At 60 Hz, which is what a browser gives instead of Core Motion, self-paced and fast stay
+at F = 1.0000 and slow falls to F = 0.9944 — 0.56 % error, 1 false positive and 4 misses
+out of 450. So the native app's 100 Hz is not irrelevant, but 60 Hz is still inside the
+error of a video reference.
+
+### Real recordings, hand-tapped ground truth
+
+38 recordings in `samples/real`, 746 tapped repetitions, three of them a phone left
+motionless. Every set carries a tap at the top and at the bottom of each repetition, put
+in while moving.
+
+| counting rule | total error over 746 repetitions |
 |---|---|
-| `full` | Bewegungsumfang je Satz, Selbstkorrektur, lokale Ruhe-Prüfung, vier Varianten nebeneinander, Live-Parameter, Watch-App mit Aufnahmemodus |
-| `baseline` | wie `full`, zusätzlich ein Schalter zurück auf das reine Paper-Verfahren |
+| peak detection, what the app shipped with | 129 |
+| velocity lobes by travel, offline over the whole set | 58 |
+
+**These numbers are not a substitute for the paper's 0.16 %.** They say the rule works
+on one person's recordings from one phone. A second device or a second body is the
+highest-value data this project does not have.
+
+Phase bounds are weaker than the count. The concentric phase is overestimated by +0.21 s
+at fast tempo, +0.25 s at self-paced and +0.50 s at slow tempo, from zero crossings on
+the smoothed signal. Same direction as the bias reported in the paper, larger.
 
 ---
 
-## Drei Korrekturen zum Handout
+## Using it
 
-**1. Die Rohdaten sind nicht veröffentlicht.** Beide Dataverse-Datensätze
-(`10.7910/DVN/R3ZKYH`, 1,9 MB; `10.7910/DVN/A6QHLF`, 0,6 MB) enthalten je eine
-einzige Tabelle mit **Phasendauern in Millisekunden** — pro Proband, Maschine, Satz und
-Kontraktion, ausgewertet von zwei Videoratern und zwei Smartphones. Kein
-Beschleunigungssignal, keine Zeitreihe. Auch im Paper ist kein Code-Repository verlinkt,
-nur der Pseudocode in S1. Schritt 1 des Vorschlags — "Pipeline nachbauen und die 0,16 %
-am Schreibtisch reproduzieren" — ist mit diesen Dateien nicht durchführbar.
-
-Was die Daten hergeben, ist die reale Kadenzverteilung. Die wird hier genutzt, um
-Schwellenwerte zu setzen und um synthetische Signale realistisch zu machen
-(`scripts/reference_stats.py`, `src/repper/synth.py`).
-
-**2. `acceleration` ohne Gravitation zerstört den Algorithmus.** Der Vektorlängen-Trick
-funktioniert nur mit dem *rohen* Beschleunigungssignal:
-
-```
-f = a_Gerät − g⃗   →   |f| = g + a_Achse       (Achse parallel zur Schwerkraft)
-```
-
-Der Betrag enthält das Vorzeichen der Bewegungsrichtung — deshalb ist die Orientierung
-des Handys egal. Zieht man die Gravitation vorher ab (`userAcceleration`,
-`DeviceMotionEvent.acceleration`), liefert der Betrag `|a|` nur noch den Absolutwert.
-Das Integral läuft dann monoton weg statt um Null zu schwingen, und es gibt keine Peaks
-mehr zu finden. Also `accelerationIncludingGravity` bzw. `CMAccelerometerData`, und den
-Gravitationsoffset erst nach der Betragsbildung abziehen.
-
-Für Daten, die nur gravitationsfrei vorliegen, gibt es `gravity_removed=True` — dann
-wird die Achse mit der größten Auslenkung genommen und die Orientierungsunabhängigkeit
-ist weg.
-
-**3. Der Mindestabstand muss unter 0,84 s.** Das Handout rechnet mit 2–4 s pro
-Wiederholung. Die schnellste Wiederholung in den Referenzdaten dauert **1,44 s**
-(2020er Studie, 9 Maschinen, 60 % 1RM) bzw. **0,84 s** (2021er Tempostudie). Default
-hier: `min_rep_s = 0.6`.
-
----
-
-## Ergebnisse
-
-Validierung gegen synthetische Sätze mit bekannter Ground Truth — 9 Maschinen × 5 Sätze
-× 10 Wiederholungen pro Tempostufe, Kadenzen aus den Referenzverteilungen gezogen:
-
-| Tempo | Precision | Recall | F | Fehlerrate |
-|---|---|---|---|---|
-| selbstgewählt (60 % 1RM) | 1,0000 | 1,0000 | 1,0000 | 0,00 % |
-| schnell (~1 s/Wdh.) | 1,0000 | 1,0000 | 1,0000 | 0,00 % |
-| langsam (~8 s/Wdh.) | 1,0000 | 1,0000 | 1,0000 | 0,00 % |
-
-Zeitfehler der Wiederholungserkennung: Bias ≈ 0,00 s, LoA ±0,05 s.
-
-Bei 60 Hz (Browser statt Core Motion) bleiben normales und schnelles Tempo bei F = 1,0000;
-langsames Tempo fällt auf F = 0,9933 (0,67 % Fehler, 4 FP / 2 FN von 450). Die 100 Hz
-der nativen App sind also nicht egal, aber auch bei 60 Hz liegt der Fehler im Bereich
-der Videoreferenz.
-
-**Diese Zahlen sind kein Ersatz für die 0,16 % aus dem Paper.** Sie sagen, dass die
-Pipeline-Logik korrekt ist — nicht, dass sie am echten Gerät genauso trifft. Das
-synthetische Signal enthält Sensorrauschen, Bias-Drift, Zeitstempel-Jitter, Dropouts,
-doppelte Zeitstempel und Stoßtransienten, aber kein Seilspiel, keine Blockresonanz und
-keine echte Körperbewegung. Der ehrliche Vergleich kommt erst mit Videoreferenz im
-Studio.
-
-Die Phasengrenzen sind schwächer als die Zählung: die konzentrische Phase wird
-systematisch um ca. +0,2 bis +0,3 s überschätzt (Nulldurchgänge auf dem geglätteten
-Signal). Gleiche Richtung wie der im Paper berichtete Bias, aber größer.
-
----
-
-## Nutzung
-
-Referenzdaten laden und Kadenzstatistik ansehen:
+Fetch the reference data and look at the cadence statistics:
 
 ```bash
 python3 scripts/fetch_reference.py && python3 scripts/reference_stats.py
 ```
 
-Tests (Python-Pipeline, dann JS-Port gegen dieselben Fixtures):
+Tests. The Python suite skips the synthetic fixtures until the generator has run; the
+real recordings in `test/real` are checked either way:
 
 ```bash
-python3 test/test_pipeline.py && node test/js_parity.mjs
+python3 scripts/make_fixtures.py && python3 -m pytest test -q
 ```
 
-Validierungssweep:
+The two ports against the same fixtures and the same pins:
+
+```bash
+node test/js_parity.mjs
+swiftc -O ios/Shared/Signal.swift ios/Shared/RepCounter.swift \
+       ios/Tests/run_parity.swift -o /tmp/repper-parity && /tmp/repper-parity
+```
+
+Validation sweep:
 
 ```bash
 python3 scripts/validate_synthetic.py --sets 5 --fs 60
 ```
 
-Web-Prototyp auf dem Handy (HTTPS ist Pflicht, self-signed Zertifikat wird beim ersten
-Start erzeugt):
+Score a recording offline:
+
+```bash
+PYTHONPATH=src python3 -m repper.cli samples/real/set_20261126T164029.csv --verbose
+```
+
+Web prototype on a phone. HTTPS is mandatory; a self-signed certificate is made on
+first run:
 
 ```bash
 python3 scripts/serve.py
 ```
 
-Die ausgegebene `https://<LAN-IP>:8443` auf dem iPhone öffnen, Zertifikatswarnung
-akzeptieren, **Start** drücken, Bewegungszugriff erlauben. Der Zähler läuft live, darunter
-Roh- und Geschwindigkeitssignal mit markierten Peaks. **Export CSV** schreibt die
-Rohaufnahme.
-
-Aufnahme nachträglich auswerten:
-
-```bash
-python3 -m repper.cli recordings/legpress_set1.csv --fs 60 --verbose
-```
+Open the `https://<LAN-IP>:8443` it prints, accept the certificate warning, press
+**Start**, allow motion access. The counter runs live, with the raw and velocity signals
+below it. **Export CSV** writes the raw recording.
 
 ---
 
-## Aufbau
+## Layout
 
 ```
-src/repper/pipeline.py   9-stufige Pipeline, reines numpy
-src/repper/synth.py      synthetische Sätze mit Ground Truth
-src/repper/io.py         CSV/JSON-Aufnahmen laden, auch .gz
-src/repper/cli.py        python3 -m repper.cli <datei>
-web/pipeline.js          JS-Port + RepCounter (Streaming)
-web/index.html           Live-Zähler, Plots, CSV-Export
+src/repper/pipeline.py   the pipeline, plain numpy
+src/repper/synth.py      synthetic sets with ground truth
+src/repper/wrist.py      a separate detector for wrist recordings
+src/repper/io.py         load CSV/JSON recordings, including .gz
+src/repper/cli.py        PYTHONPATH=src python3 -m repper.cli <file>
+web/pipeline.js          JavaScript port + RepCounter (streaming)
+web/index.html           live counter, plots, CSV export
 scripts/                 fetch_reference, reference_stats, validate_synthetic,
-                         make_fixtures, evaluate_exports, serve
-test/                    Python-Tests, JS-Paritätstest, Fixtures
-test/real/               eine echte Aufnahme mit Handzählung (189 s, 52 Wdh.),
-                         gzippt; der Satz, der die Längenabhängigkeit gefunden hat
+                         make_fixtures, evaluate_exports, analyze_wrist,
+                         render_icon, render_counts, serve
+test/fixtures/           synthetic, generated, not in version control
+test/real/               real recordings with hand counts, gzipped: the 189 s set
+                         that found the length dependence, and the 102 s still
+                         recording that the idle guard is tested against
+test/streaming_pins.json what both ports must count on each fixture
+samples/real/            38 recordings with hand-tapped ground truth, and what
+                         each one broke
 ```
 
-Pipeline: Vektorlänge → Hampel → Zeitstempel bereinigen und äquidistant interpolieren →
-Gravitationsoffset (Median) → einfach integrieren → Polynom-Detrend (Ordnung nach Länge) →
-Moving Average → Peak-Detection (Mindestabstand + Prominenz) → Phasen über
-Nulldurchgänge.
-
-Zwei Abweichungen vom Paper, beide empirisch begründet:
-
-- **Gravitationsabzug als konstanter Median**, nicht als gleitende Basislinie. Eine
-  gleitende Basislinie ist ein Hochpass; mit 4-s-Fenster kostet sie bei 8-s-Wiederholungen
-  37 % F-Score, weil das Ripple falsche Peaks erzeugt. Die Drift erledigt der Polynomfit
-  in der Geschwindigkeitsdomäne.
-- **Detrend-Ordnung nach Aufnahmelänge** (`auto_detrend_order`, eine Ordnung je 30 s,
-  Minimum 2). Order 2 stammt vom Live-Zähler, der nie mehr als 60 s sieht; offline geht
-  ein ganzer Satz auf einmal hinein, und über drei Minuten folgt die Parabel der
-  Integrationsdrift nicht mehr — die Wiederholungen sitzen auf der Restschräge und
-  verlieren ihre Prominenz. Gemessen an einem 189-s-Satz mit 52 Wiederholungen: Order 2
-  zählt 49, dasselbe letzte Drittel allein gerechnet alle 10 seiner Tipps, Order 6 über
-  den ganzen Satz alle 52. Alles unter 60 s bleibt bei Order 2, damit Offline-Pipeline
-  und Live-Zähler auf jedem Fenster, das der Live-Zähler sieht, identisch rechnen.
-- **Ruhe-Gate**: Die Prominenzschwelle ist relativ zur Signalamplitude, also würde ein
-  still liegendes Handy sein eigenes Rauschen zu "Wiederholungen" hochskalieren. Das
-  Verhältnis von geglätteter Komponente zu Residuum trennt Bewegung von Rauschen
-  unabhängig von Tempo und Last (`min_snr`, Default 0,5).
-
-Der Live-Zähler im Browser hat zusätzlich: 60-s-Analysefenster (kürzere Fenster zerlegen
-langsame Wiederholungen), Frontier-Logik gegen Doppelzählung bei wandernden
-Peak-Positionen, und ein Peak muss in zwei aufeinanderfolgenden Analysen auftauchen,
-bevor er zählt (ein einzelner Stoß gegen den Block überlebt das nicht).
+The live counter adds three things the offline pipeline does not need: a 60 s analysis
+window, a frontier so a peak whose position wanders is not counted twice, and a rule
+that a repetition must be seen in two consecutive analyses before it counts, so a single
+knock against the stack does not survive.
 
 ---
 
-## Was noch fehlt
+## The iOS app
 
-1. **Echte Aufnahmen mit Videoreferenz.** Ohne die sind alle Zahlen oben synthetisch.
-   Drei Maschinen, parallel gefilmt, Kinovea zur Annotation.
-2. **Schwellenwerte gegen echte Daten** nachziehen — `min_rep_s`, `prominence_frac`,
-   `min_snr` sind an synthetischen Signalen gesetzt.
-3. **Phasengrenzen** verbessern (der +0,2 s Bias der konzentrischen Phase).
-4. **Swift**, erst wenn der Prototyp im Studio trägt. Core Motion liefert 100 Hz statt
-   der ~60 Hz im Browser und gleichmäßigere Zeitstempel; `CMAccelerometerData` nutzen
-   (Rohbeschleunigung inkl. Gravitation), nicht `deviceMotion.userAcceleration`.
-
-Lizenz der Referenzdaten: CC-BY 4.0, Zitierung erforderlich.
-
----
-
-## iOS-App
-
-`ios/` enthält zwei Apps in einem Xcode-Projekt — die iPhone-App und eine Watch-App, die
-darin eingebettet mitinstalliert wird. Einrichtung: [ios/SETUP.md](ios/SETUP.md).
+`ios/` holds two apps in one Xcode project: the iPhone app, and a watch app embedded in
+it. Setup: [ios/SETUP.md](ios/SETUP.md).
 
 ```
-ios/Shared/        Signal, RepCounter, Demo-Signal, Watch-Link — beide Targets
-ios/Repper/        iPhone-App (SwiftUI, Core Motion, CSV-Export)
-ios/RepperWatch/   Watch-App (Spiegel-Modus und eigenständiges Zählen)
-ios/Tests/         Paritätstest gegen dieselben Fixtures wie Python und JS
+ios/Shared/        Signal, RepCounter, demo signal, watch link -- both targets
+ios/Repper/        iPhone app (SwiftUI, Core Motion, CSV export)
+ios/RepperWatch/   watch app (mirror mode and counting on its own)
+ios/Tests/         parity against the same fixtures as Python and JavaScript
 ```
 
-Die iPhone-App zeichnet jeden Satz auf und zählt live mit. Während des Satzes markieren
-Tipps die echten Wiederholungen: obere Bildschirmhälfte für den oberen Umkehrpunkt, ein
-Streifen darunter für den unteren. Beide zusammen klammern jede Wiederholung ein, womit
-neben der Zählung auch die Phasendauern eine Referenz bekommen. Die letzten zehn Sätze
-landen samt Rohsignal im Verlauf — auch wenn danach Reset gedrückt wird.
+**Training** counts live. **Measurement** records: the set can be named, and while
+moving, a tap on the upper zone marks the top of each repetition and a tap on the lower
+zone marks the bottom. The two together bracket every repetition, which gives the phase
+durations a reference as well as the count. A stored set can be opened on its own curve
+and corrected by hand — zoom, pan, undo, drag a mark to the sample, or shift every mark
+at once — because a tap put in while moving is sometimes wrong, and the ground truth has
+to be better than the detector it judges.
 
-Der Auswerteweg dazu:
+Settings exports the whole history as one file. The way back in:
 
 ```bash
-python3 scripts/evaluate_exports.py ~/Downloads/repper           # Zählung bewerten
-python3 scripts/evaluate_exports.py ~/Downloads/repper --sweep   # Parametersuche
+python3 scripts/evaluate_exports.py ~/Downloads/repper           # score the counting
+python3 scripts/evaluate_exports.py ~/Downloads/repper --sweep   # search parameters
 ```
 
-`--sweep` fährt die Python-Pipeline offline über die Rohsignale und sagt, welche
-Schwellenwerte an *deinen* Sätzen am besten getroffen hätten. Das ist der Weg von
-Studioaufnahmen zu besseren Voreinstellungen.
+`--sweep` runs the Python pipeline over the raw signals and says which thresholds would
+have done best on *your* sets.
 
-Die Watch-App kann zweierlei: **Handy zählt** — das iPhone liegt auf dem Block, die Uhr
-zeigt den Zähler und tickt haptisch pro Wiederholung, Start/Stop/Reset gehen von beiden
-Seiten. **Uhr auf Block** — die Uhr wird abgeschnallt, liegt selbst auf dem Block und
-zählt allein, ohne Handy. Dafür startet sie eine `HKWorkoutSession`, sonst hält watchOS
-die App an, sobald das Handgelenk sinkt.
+The watch app does two things. **Phone counts** — the phone lies on the stack, the watch
+shows the count and ticks once per repetition, and start, stop and reset work from
+either side. **Watch on the stack** — the watch comes off the wrist, lies on the stack
+and counts on its own. For that it starts an `HKWorkoutSession`, or watchOS suspends it
+as soon as the wrist drops. It can also mark repetitions by hand, like the phone.
 
-**Aufnahmemodus.** Die Uhr kann Bewegung mitschreiben statt zählen: `userAcceleration`,
-Quaternion der Lage und Drehrate mit 100 Hz, dazu die von Hand eingetragene
-Wiederholungszahl und die Maschine. Die Datei geht ans iPhone und wird am Rechner
-ausgewertet:
+### Counting from the wrist
 
-```bash
-python3 scripts/analyze_wrist.py ~/Downloads/repper --sweep
-```
+Not included: counting in real time with the watch **on the wrist**. The magnitude trick
+assumes rigid one-dimensional movement along the gravity axis, and a rotating wrist on a
+curved path violates both. `src/repper/wrist.py` is the offline detector for wrist
+recordings — apply the attitude, rotate acceleration into the world frame, integrate and
+de-drift per axis, take the speed — and `scripts/wrist_prototype.py` shows why it is
+needed:
 
-Der dazugehörige Detektor steht in [src/repper/wrist.py](src/repper/wrist.py): Lage
-anwenden → Beschleunigung ins Weltsystem drehen → je Achse integrieren und entdriften →
-Betrag der Geschwindigkeit. Warum das am Handgelenk nötig ist, zeigt
-`scripts/wrist_prototype.py` an simulierten Armbewegungen:
-
-| Bewegungsebene | wahr | Stack-Zähler | Speed-Zähler |
+| plane of movement | true | stack counter | speed counter |
 |---|---|---|---|
-| senkrecht (Curl) | 10 | 10 | 10 |
-| 45° schräg | 10 | 10 | 10 |
-| 75° schräg | 10 | **4** | 10 |
-| waagerecht (Fly) | 10 | **5** | 10 |
+| vertical (curl) | 10 | 10 | 10 |
+| 45° | 10 | 10 | 10 |
+| 75° | 10 | **4** | 10 |
+| horizontal (fly) | 10 | **5** | 10 |
 
-Nicht die Drehung der Uhr bricht dem Stack-Verfahren das Genick — der Betrag `|f|` ist
-drehungsinvariant — sondern die **Richtung**: Bei waagerechter Bewegung ist
-`|f| = sqrt(g² + a²) ≈ g + a²/2g`, also das quadrierte, gleichgerichtete und um den Faktor
-zwanzig geschrumpfte Signal.
+It is not the rotation of the watch that breaks the stack method — `|f|` is invariant
+under rotation — it is the **direction**. Move horizontally and
+`|f| = sqrt(g² + a²) ≈ g + a²/2g`: the signal squared, rectified, and shrunk by a factor
+of twenty.
 
-Noch nicht enthalten: Zählen mit der Uhr **am Handgelenk** in Echtzeit. Der Vektorlängen-Trick setzt eine
-starre, eindimensionale Bewegung entlang der Schwerkraftachse voraus; ein rotierendes
-Handgelenk auf gekrümmter Bahn verletzt beides.
+---
 
-Der Zähler dort ist ein Port derselben Pipeline. Er wird gegen dieselben Fixtures
-geprüft wie Python und JavaScript:
+## What is missing
 
-```bash
-swiftc -O ios/Shared/Signal.swift ios/Shared/RepCounter.swift \
-       ios/Tests/run_parity.swift -o /tmp/repper-parity && /tmp/repper-parity
-```
+1. **Real recordings with a video reference.** Without them every number above is
+   measured against either a generator or a human tapping a screen. Three machines,
+   filmed in parallel, annotated in Kinovea.
 
-Alle drei Implementierungen liefern auf allen acht Fixtures identische Zählungen.
+2. **A second device and a second body.** All 38 recordings come from one person and one
+   iPhone. Nothing here shows the thresholds survive a different sensor.
+
+3. **The live counter's accuracy is not measured by anything in this repository.** There
+   is no streaming counter in Python, so the 58 above is the offline pipeline over whole
+   sets. The windowed counter the app actually runs does better, and the gap is not
+   pinned anywhere.
+
+4. **One parity fixture fails.** On `setup_and_fade` the JavaScript port counts 12 and
+   the Swift port counts 13. Both are wrong against the truth of 10, which is expected —
+   that fixture is built from partial repetitions and `TestKnownLimits` records what the
+   detector does with them — but the two ports have to agree with each other, and they
+   do not. The disagreement was invisible for three commits because both harnesses
+   compared against a key that `make_fixtures.py` had stopped writing. Left red on
+   purpose.
+
+5. **Phase bounds**, the +0.25 s concentric bias.
+
+6. **The watch app cannot be installed from this machine.** Xcode 27 is Apple-silicon
+   only, and no Xcode that runs on Intel carries a developer disk image for watchOS 27,
+   so there is no direct install path to a watch on that OS from an Intel Mac.
+
+Reference data licence: CC-BY 4.0, citation required.
