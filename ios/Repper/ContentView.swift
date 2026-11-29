@@ -76,13 +76,6 @@ struct ContentView: View {
                 plotWithZones
             }
 
-            if let message = session.message {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-            }
             statsRow(compact: false)
             seriesStrip
             startRow(height: 84, titleSize: 30)
@@ -126,6 +119,7 @@ struct ContentView: View {
                      manualMarks: session.manualMarkIndices,
                      manualBottoms: session.manualBottomIndices)
             .frame(maxHeight: .infinity)
+            .overlay { emptyHint }
             .overlay {
                 if session.isMeasuring {
                     VStack(spacing: 0) {
@@ -142,6 +136,45 @@ struct ContentView: View {
             // the badge first the undo button was drawn under the upper zone, which
             // took its taps -- undo added a top mark instead of taking one back.
             .overlay(alignment: .topTrailing) { markBadge }
+            .overlay(alignment: .bottom) { messageBanner }
+    }
+
+    /// Before the first set the plot was a black rectangle over half the screen, with
+    /// nothing to say what goes in it or what to do. Training only: in measurement the
+    /// tap zones' labels already sit there.
+    @ViewBuilder
+    private var emptyHint: some View {
+        if session.velocity.isEmpty, !session.isMeasuring, session.countdown == nil {
+            VStack(spacing: 12) {
+                Image(systemName: "iphone.gen3").font(.system(size: 34))
+                Text("Put the phone on the weight stack, then press Start.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.secondary)
+            .padding(32)
+        }
+    }
+
+    /// Inside the plot rather than a line of its own above the figures: that line came
+    /// and went with the message and moved everything under it, and landscape had no
+    /// room for it at all and dropped messages without a word. Taps go through it to
+    /// the lower zone.
+    @ViewBuilder
+    private var messageBanner: some View {
+        if let message = session.message {
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.orange)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.75),
+                            in: RoundedRectangle(cornerRadius: Style.radius))
+                .padding(10)
+                .allowsHitTesting(false)
+        }
     }
 
     private func tapZone(_ title: LocalizedStringKey, _ symbol: String, _ tint: Color,
@@ -178,10 +211,13 @@ struct ContentView: View {
             .animation(.snappy, value: value)
             .minimumScaleFactor(0.5)
             .lineLimit(1)
-            .overlay(alignment: .bottom) {
+            // Above the digits, in the room the font leaves there, so it reads "starting
+            // in 4"; fixed size, or it wraps at the width of a single digit.
+            .overlay(alignment: .top) {
                 if session.countdown != nil {
                     Text("STARTING IN").font(.caption).tracking(2)
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
             }
     }
@@ -524,8 +560,10 @@ struct VelocityPlot: View {
                     }
                     .stroke(Color.green, lineWidth: 2)
 
+                    // White, not red: red on this screen is Stop, and a counted
+                    // repetition is the opposite of something gone wrong.
                     ForEach(peaks.filter { $0 < values.count }, id: \.self) { i in
-                        Circle().fill(Color.red).frame(width: 7, height: 7)
+                        Circle().fill(Color.white).frame(width: 8, height: 8)
                             .position(x: x(i), y: y(values[i]))
                     }
 

@@ -713,6 +713,16 @@
         }
       }
     },
+    "Put the phone on the weight stack, then press Start." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg das Handy auf den Gewichtsblock und drück Start."
+          }
+        }
+      }
+    },
     "READY" : {
       "localizations" : {
         "de" : {
