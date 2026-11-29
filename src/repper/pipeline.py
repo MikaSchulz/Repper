@@ -148,68 +148,7 @@ def moving_average(x: np.ndarray, win: int) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------
-# Step 8: peak detection (scipy-free, distance + prominence)
-# --------------------------------------------------------------------------
-
-def _local_maxima(x: np.ndarray) -> np.ndarray:
-    """Indices of local maxima, plateau-aware (returns the plateau midpoint)."""
-    peaks = []
-    n = len(x)
-    i = 1
-    while i < n - 1:
-        if x[i] > x[i - 1]:
-            j = i
-            while j < n - 1 and x[j + 1] == x[i]:
-                j += 1
-            if j < n - 1 and x[j + 1] < x[i]:
-                peaks.append((i + j) // 2)
-            i = j + 1
-        else:
-            i += 1
-    return np.array(peaks, dtype=int)
-
-
-def _prominences(x: np.ndarray, peaks: np.ndarray) -> np.ndarray:
-    """Topographic prominence of each peak (same definition as scipy.signal)."""
-    prom = np.empty(len(peaks), dtype=float)
-    for k, p in enumerate(peaks):
-        height = x[p]
-        i = p
-        left_min = height
-        while i > 0 and x[i] <= height:
-            i -= 1
-            left_min = min(left_min, x[i])
-        i = p
-        right_min = height
-        while i < len(x) - 1 and x[i] <= height:
-            i += 1
-            right_min = min(right_min, x[i])
-        prom[k] = height - max(left_min, right_min)
-    return prom
-
-
-def find_peaks(x: np.ndarray, min_distance: int = 1, min_prominence: float = 0.0):
-    """Return (indices, prominences), highest-first greedy distance filtering."""
-    peaks = _local_maxima(np.asarray(x, dtype=float))
-    if len(peaks) == 0:
-        return np.array([], dtype=int), np.array([]), np.array([], dtype=bool)
-    prom = _prominences(x, peaks)
-    keep_mask = prom >= min_prominence
-    peaks, prom = peaks[keep_mask], prom[keep_mask]
-    if len(peaks) == 0:
-        return peaks, prom
-    order = np.argsort(x[peaks])[::-1]
-    kept = []
-    for idx in order:
-        p = peaks[idx]
-        if all(abs(p - peaks[k]) >= min_distance for k in kept):
-            kept.append(idx)
-    kept = np.array(sorted(kept, key=lambda k: peaks[k]), dtype=int)
-    return peaks[kept], prom[kept]
-
-
-# --------------------------------------------------------------------------
-# Step 8b: repetitions as velocity lobes
+# Step 8: repetitions as velocity lobes
 # --------------------------------------------------------------------------
 
 def recentre(v: np.ndarray, fs: float, span_s: float) -> np.ndarray:
@@ -302,8 +241,7 @@ class RepDetection:
     accel: np.ndarray                   # conditioned acceleration [m/s^2]
     velocity: np.ndarray                # detrended, smoothed velocity [m/s]
     peaks: np.ndarray                   # sample index of each concentric peak
-    prominences: np.ndarray
-    snr: float = float("inf")           # movement band vs. noise; low = nothing happened
+    travel: np.ndarray                  # how far the load moved over each lobe [m]
     concentric: list = field(default_factory=list)   # (t_start, t_end) per rep [s]
     eccentric: list = field(default_factory=list)    # (t_start, t_end) per rep [s]
     detrend_order: int = 2              # the order actually used (see auto_detrend_order)
@@ -359,9 +297,10 @@ def detect_reps(
         fastest observed repetition at 1.44 s in the 2020 study (9 machines,
         60 % 1RM, self-paced) and at 0.84 s in the 2021 tempo study (deliberately
         fast cadence). 0.6 s keeps a margin below the fastest real repetition.
-    prominence_frac : peak prominence threshold as a fraction of the 90th
-        percentile of |velocity|. Scale-free, so it survives different machines
-        and loads without recalibration.
+    travel_frac : a lobe counts when the distance the load covered over it reaches
+        this fraction of the set's median. Scale-free, so it survives different
+        machines and loads without recalibration, and it carries a meaning outside
+        the data: a repetition has to cover about half the usual range.
     detrend_order : order of the polynomial subtracted from the velocity. Left at
         None it follows the length of the recording (`auto_detrend_order`), which
         is what long offline sets need; pass an integer to pin it, e.g. 2 to
@@ -391,12 +330,8 @@ def detect_reps(
     v = detrend_poly(v, order=order)
     v = moving_average(v, max(1, int(round(smooth_s * fs))))
 
-    band = moving_average(accel, max(1, int(round(0.3 * fs))))
-    resid = accel - band
-    snr = float(band.std() / resid.std()) if resid.std() > 0 else np.inf
-
-    # Idle guard. The prominence threshold is a fraction of the window's own amplitude,
-    # so a window holding nothing but sensor noise would have that noise rescaled into
+    # Idle guard. A lobe is kept against the median travel of the set, so a window
+    # holding nothing but sensor noise would have that noise rescaled into
     # "repetitions". The scale itself is the guard: a phone lying still integrates to a
     # velocity that no real movement comes near.
     #
@@ -417,7 +352,7 @@ def detect_reps(
             prom = travel
 
     det = RepDetection(fs=fs, t=tt, accel=accel, velocity=v, peaks=peaks,
-                       prominences=prom, snr=snr, detrend_order=order)
+                       travel=prom, detrend_order=order)
     _assign_phases(det)
     return det
 

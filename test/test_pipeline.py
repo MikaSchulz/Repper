@@ -15,8 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from repper.io import load                                    # noqa: E402
 from repper.pipeline import (GRAVITY, auto_detrend_order,       # noqa: E402
-                             detect_reps, find_peaks, hampel, magnitude,
-                             resample_uniform)
+                             detect_reps, hampel, magnitude, resample_uniform)
 from repper.synth import make_set                              # noqa: E402
 
 FIX = ROOT / "test" / "fixtures"
@@ -37,12 +36,6 @@ class TestBuildingBlocks(unittest.TestCase):
         tt, xx = resample_uniform(t, x, fs=100.0)
         self.assertTrue(np.all(np.diff(tt) > 0))
         self.assertLess(xx.max(), 9.0)
-
-    def test_peak_prominence_filters_ripple(self):
-        t = np.linspace(0, 4 * np.pi, 400)
-        x = np.sin(t) + 0.05 * np.sin(20 * t)
-        peaks, _ = find_peaks(x, min_distance=10, min_prominence=0.5)
-        self.assertEqual(len(peaks), 2)
 
     def test_magnitude_is_orientation_invariant(self):
         """|specific force| - g recovers the axis acceleration for any phone pose."""
@@ -95,18 +88,6 @@ class TestFixtures(unittest.TestCase):
         # The guard is the velocity scale, and the margin is wide: this recording
         # reaches 0.005 m/s where the slowest real set reaches 0.083.
         self.assertLess(np.percentile(np.abs(det.velocity), 90), 0.02)
-
-    def test_acceleration_snr_does_not_separate_idle_from_movement(self):
-        """Why the idle guard is not measured on acceleration.
-
-        The guard used to be the ratio of movement-band energy to residual energy.
-        Slow movement has little acceleration by its nature, so that ratio runs the
-        wrong way round on the two cases it exists to tell apart: this motionless
-        recording scores higher than a genuine set on a weight stack did. Written
-        down because the measure looks reasonable and reads plausibly in code.
-        """
-        t, x, y, z = load(REAL / "idle_phone.csv.gz")
-        self.assertGreater(detect_reps(t, x, y, z).snr, 0.5)
 
 
 class TestKnownLimits(unittest.TestCase):
