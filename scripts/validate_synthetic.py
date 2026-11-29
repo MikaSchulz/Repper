@@ -87,12 +87,12 @@ def main() -> None:
     ap.add_argument("--sets", type=int, default=5, help="sets per machine")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--min-rep-s", type=float, default=0.6)
-    ap.add_argument("--prominence-frac", type=float, default=0.30)
+    ap.add_argument("--travel-frac", type=float, default=0.45)
     args = ap.parse_args()
 
-    kw = dict(min_rep_s=args.min_rep_s, prominence_frac=args.prominence_frac)
+    kw = dict(min_rep_s=args.min_rep_s, travel_frac=args.travel_frac)
     print(f"9 machines x {args.sets} sets x 10 reps, fs={args.fs:.0f} Hz, "
-          f"min_rep_s={args.min_rep_s}, prominence_frac={args.prominence_frac}\n")
+          f"min_rep_s={args.min_rep_s}, travel_frac={args.travel_frac}\n")
     for tempo, label in ((1.0, "self-paced (60% 1RM)"), (0.55, "fast (~1 s/rep)"),
                          (2.5, "slow (~8 s/rep)")):
         show(label, run(args.fs, tempo, args.sets, args.seed, **kw))

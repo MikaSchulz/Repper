@@ -224,7 +224,7 @@ def main() -> None:
     score_phases(sets)
     if args.sweep:
         sweep(sets, {
-            "prominence_frac": [0.20, 0.30, 0.40],
+            "travel_frac": [0.35, 0.45, 0.55],
             "min_rep_s": [0.5, 0.6, 0.8],
             "min_velocity": [0.01, 0.02, 0.04],
         })
