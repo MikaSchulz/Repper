@@ -310,7 +310,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = L8NH3GL553;
 				ENABLE_PREVIEWS = YES;
-				EXCLUDED_SOURCE_FILE_NAMES = "count-*.m4a counts-*.json";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Repper starts a workout session on the watch so it keeps counting through the set.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Repper starts a workout session on the watch so it keeps counting through the set.";

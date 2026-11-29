@@ -54,17 +54,6 @@ final class RepSession: ObservableObject {
         }
     }
 
-    /// What reads the count: the pre-rendered recordings, a named system voice, or
-    /// empty for the best system voice the phone has. Stored as an identifier rather
-    /// than a name, because that is what `AVSpeechSynthesisVoice` can be looked up by,
-    /// and a voice deleted in the system settings simply falls back to the best one.
-    @Published var voiceIdentifier: String {
-        didSet {
-            UserDefaults.standard.set(voiceIdentifier, forKey: Self.voiceKey)
-            feedback.voiceIdentifier = voiceIdentifier
-        }
-    }
-
     /// Unlocks the parts of the app that exist to tune the detector rather than to
     /// train: measurement mode, and the two diagnostic figures that go with it.
     ///
@@ -129,7 +118,6 @@ final class RepSession: ObservableObject {
     private static let devKey = "devMode"
     private static let vibrateKey = "vibrateOnRep"
     private static let speakKey = "speakCount"
-    private static let voiceKey = "announceVoice"
 
     private let motion = CMMotionManager()
     private let counter = RepCounter()
@@ -173,16 +161,8 @@ final class RepSession: ObservableObject {
         // Absent means first launch, where the tap should be on.
         vibrateOnRep = UserDefaults.standard.object(forKey: Self.vibrateKey) as? Bool ?? true
         speakCount = UserDefaults.standard.bool(forKey: Self.speakKey)
-        // The recordings are the better default: they play instantly and sound the same
-        // on every phone, where a system voice is compact unless its owner went and
-        // downloaded a better one. A Release build carries none (the system voices they
-        // are made with are not licensed for distribution), and there the default is
-        // the best system voice, which the settings list has a row for.
-        voiceIdentifier = UserDefaults.standard.string(forKey: Self.voiceKey)
-            ?? (feedback.clipVoiceName != nil ? Feedback.clipsIdentifier : "")
         feedback.vibrate = vibrateOnRep
         feedback.speak = speakCount
-        feedback.voiceIdentifier = voiceIdentifier
         link.onCommand = { [weak self] cmd in
             guard let self else { return }
             switch cmd {
@@ -237,13 +217,8 @@ final class RepSession: ObservableObject {
 
     // MARK: - Announcement voice
 
-    /// The voice the bundled recordings were made with, or nil when this build has
-    /// none -- they are rendered by a script rather than carried in the repository.
-    var clipVoiceName: String? { feedback.clipVoiceName }
-
-    /// Reads a sample number in the currently chosen voice, for the settings sheet.
-    /// Which voice sounds better is not a question anyone can answer from a list of
-    /// names, and trying them out mid-set is no way to find out either.
+    /// Reads a sample number for the settings sheet: what a set will sound like is
+    /// worth hearing before the set, not during it.
     func previewVoice() {
         feedback.speakSample()
     }

@@ -241,26 +241,6 @@
         }
       }
     },
-    "Automatic" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch"
-          }
-        }
-      }
-    },
-    "Automatic picks the best English voice installed. Natural-sounding ones do not come preinstalled: in the iOS Settings, download an English voice in Premium under Accessibility — depending on the iOS version under “Spoken Content” or “Read & Speak”. After that it is offered here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch nimmt die beste installierte deutsche Stimme. Natürlich klingende sind nicht vorinstalliert: in den iOS-Einstellungen unter Bedienungshilfen eine deutsche Stimme in Premium laden — je nach iOS-Version unter „Gesprochene Inhalte“ oder „Lesen & Sprechen“. Danach steht sie hier zur Wahl."
-          }
-        }
-      }
-    },
     "BOTTOM" : {
       "localizations" : {
         "de" : {
@@ -521,17 +501,6 @@
         }
       }
     },
-    "Enhanced" : {
-      "comment" : "Voice quality",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erweitert"
-          }
-        }
-      }
-    },
     "Exercise" : {
       "localizations" : {
         "de" : {
@@ -754,17 +723,6 @@
         }
       }
     },
-    "Premium" : {
-      "comment" : "Voice quality",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Premium"
-          }
-        }
-      }
-    },
     "READY" : {
       "localizations" : {
         "de" : {
@@ -851,16 +809,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufnahme von der Uhr empfangen: %@"
-          }
-        }
-      }
-    },
-    "Recording · %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufnahme · %@"
           }
         }
       }
@@ -1127,16 +1075,6 @@
         }
       }
     },
-    "The recording comes with the app: the numbers up to 50, spoken in advance. It starts without a run-up and sounds the same on every device, while a voice has to spin up first." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Aufnahme ist mitgeliefert: fertig gesprochene Zahlen bis 50. Sie startet ohne Anlauf und klingt auf jedem Gerät gleich, während eine Stimme erst anspringen muss."
-          }
-        }
-      }
-    },
     "Timer" : {
       "localizations" : {
         "de" : {
@@ -1223,16 +1161,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vibration"
-          }
-        }
-      }
-    },
-    "Voice" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stimme"
           }
         }
       }

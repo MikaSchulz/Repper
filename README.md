@@ -215,7 +215,7 @@ src/repper/io.py         load CSV/JSON recordings, including .gz
 src/repper/cli.py        PYTHONPATH=src python3 -m repper.cli <file>
 scripts/                 fetch_reference, reference_stats, validate_synthetic,
                          make_fixtures, evaluate_exports, evaluate_streaming,
-                         render_icon, render_counts
+                         render_icon
 test/fixtures/           synthetic, generated, not in version control
 test/real/               real recordings with hand counts, gzipped: the 189 s set
                          that found the length dependence, and the 102 s still

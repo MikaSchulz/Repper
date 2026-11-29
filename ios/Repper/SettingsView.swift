@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 /// Everything that is not needed while a set is running: handing data over, the watch
@@ -57,15 +56,6 @@ struct SettingsView: View {
             Toggle("Vibration", isOn: $session.vibrateOnRep)
             Toggle("Announce count", isOn: $session.speakCount)
             if session.speakCount {
-                Picker("Voice", selection: voiceSelection) {
-                    if let recorded = session.clipVoiceName {
-                        Text("Recording · \(recorded)").tag(Feedback.clipsIdentifier)
-                    }
-                    Text("Automatic").tag("")
-                    ForEach(AVSpeechSynthesisVoice.countVoices, id: \.identifier) {
-                        Text(label(for: $0)).tag($0.identifier)
-                    }
-                }
                 Button("Play sample") { session.previewVoice() }
             }
         } header: {
@@ -75,66 +65,15 @@ struct SettingsView: View {
         }
     }
 
-    /// The stored voice, or Automatic when the list has no row for it: a voice picked
-    /// while the app spoke the other language, or recordings this build does not carry.
-    /// A picker whose selection matches no row shows an empty value, and Automatic is
-    /// what the count falls back to in both cases anyway.
-    private var voiceSelection: Binding<String> {
-        Binding {
-            let id = session.voiceIdentifier
-            if id.isEmpty { return id }
-            if id == Feedback.clipsIdentifier { return session.clipVoiceName == nil ? "" : id }
-            let listed = AVSpeechSynthesisVoice(identifier: id)?.language
-                .hasPrefix(AVSpeechSynthesisVoice.countLanguage) ?? false
-            return listed ? id : ""
-        } set: {
-            session.voiceIdentifier = $0
-        }
-    }
-
-    /// A voice's name plus whatever distinguishes it from the one above it in the list:
-    /// its quality step, and an accent other than the one the list leads with, which is
-    /// otherwise easy to pick by accident from a column of first names.
-    private func label(for voice: AVSpeechSynthesisVoice) -> String {
-        var label = voice.name
-        switch voice.quality {
-        case .premium: label += " · " + String(localized: "Premium", comment: "Voice quality")
-        case .enhanced: label += " · " + String(localized: "Enhanced", comment: "Voice quality")
-        default: break
-        }
-        if voice.language != AVSpeechSynthesisVoice.countDialect {
-            label += " · \(voice.language)"
-        }
-        return label
-    }
-
-    /// Whole paragraphs, each translated as one: a sentence assembled from pieces cannot
-    /// be put into another language's word order.
+    /// One literal, translated whole: a sentence assembled from pieces cannot be put
+    /// into another language's word order.
     private var feedbackFooter: String {
-        let feedback = String(localized: """
+        String(localized: """
             With the phone on the stack, nobody reads the counter. The announcement plays \
             even with the ringer switched off and mixes in with music that is playing. \
             Both report only once the counter has confirmed — about half a second after \
             the repetition.
             """)
-        guard session.speakCount else { return feedback }
-        // No fixed menu path: iOS moved the voices from "Spoken Content" to
-        // "Read & Speak", and a footer that sends someone to a submenu their phone
-        // does not have reads as "this does not work here". The language is the app's
-        // own: the list above offers the voices that speak it.
-        let voices = String(localized: """
-            Automatic picks the best English voice installed. Natural-sounding ones do not \
-            come preinstalled: in the iOS Settings, download an English voice in Premium \
-            under Accessibility — depending on the iOS version under “Spoken Content” or \
-            “Read & Speak”. After that it is offered here.
-            """)
-        guard session.clipVoiceName != nil else { return feedback + "\n\n" + voices }
-        let clips = String(localized: """
-            The recording comes with the app: the numbers up to 50, spoken in advance. It \
-            starts without a run-up and sounds the same on every device, while a voice has \
-            to spin up first.
-            """)
-        return [feedback, clips, voices].joined(separator: "\n\n")
     }
 
     // MARK: - Export
