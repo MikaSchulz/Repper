@@ -301,16 +301,6 @@
         }
       }
     },
-    "Curve" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurve"
-          }
-        }
-      }
-    },
     "Delete all %lld sets?" : {
       "localizations" : {
         "de" : {
@@ -507,6 +497,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dauer"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
           }
         }
       }

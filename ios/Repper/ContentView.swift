@@ -26,9 +26,7 @@ struct ContentView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showHistory) {
-            HistoryView(store: session.store, devMode: session.devMode)
-        }
+        .sheet(isPresented: $showHistory) { HistoryView(store: session.store) }
         .sheet(isPresented: $showSettings) { SettingsView(session: session) }
         .alert(session.isMeasuring ? Text("Test series") : Text("Exercise"),
                isPresented: $showLabelEditor) {

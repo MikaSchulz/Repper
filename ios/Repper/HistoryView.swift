@@ -4,11 +4,8 @@ import SwiftUI
 /// signal to export. The hand-typed count is the reference the thresholds get tuned to.
 struct HistoryView: View {
     @ObservedObject var store: SetStore
-    /// Sharing is for handing recordings to the Mac, like the export in Settings, and
-    /// shows only where that does.
-    var devMode = false
     @Environment(\.dismiss) private var dismiss
-    /// The set whose curve is open. Navigation goes by value from a button of its own:
+    /// The set open in the editor. Navigation goes by value from a button of its own:
     /// with the whole row as a `NavigationLink`, every tap that missed the note field,
     /// the stepper or the share button opened the editor, and the share button never
     /// received its tap at all.
@@ -30,7 +27,7 @@ struct HistoryView: View {
                             // A wrist recording carries gravity-free acceleration and
                             // attitude; the stack pipeline would draw nonsense for it, so
                             // it gets no curve.
-                            SetRow(record: record, store: store, devMode: devMode,
+                            SetRow(record: record, store: store,
                                    open: record.isWrist ? nil : { opened = record.id })
                         }
                         .onDelete { indexSet in
@@ -49,7 +46,7 @@ struct HistoryView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
-                if devMode, !store.records.isEmpty {
+                if !store.records.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         ShareLink(items: store.records.flatMap { store.exportURLs(for: $0) }) {
                             Label("Export all", systemImage: "square.and.arrow.up")
@@ -64,8 +61,7 @@ struct HistoryView: View {
 private struct SetRow: View {
     let record: SetRecord
     @ObservedObject var store: SetStore
-    let devMode: Bool
-    /// Opens the set's curve; nil for a recording that has none.
+    /// Opens the set in the editor; nil for a recording that has none.
     let open: (() -> Void)?
     @State private var note: String = ""
 
@@ -125,15 +121,12 @@ private struct SetRow: View {
                         .foregroundStyle(colorForCount)
                     Spacer()
                     if let open {
-                        // Borderless, or the list row would take the tap for itself.
+                        // A button style of its own, or the list row takes the tap.
                         Button(action: open) {
-                            HStack(spacing: 4) {
-                                Text("Curve")
-                                Image(systemName: "chevron.right")
-                            }
-                            .font(.subheadline)
+                            Label("Edit", systemImage: "pencil")
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
                 }
             }
@@ -156,12 +149,11 @@ private struct SetRow: View {
 
                 Spacer()
 
-                if devMode {
-                    ShareLink(items: store.exportURLs(for: record)) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .buttonStyle(.borderless)
+                ShareLink(items: store.exportURLs(for: record)) {
+                    Image(systemName: "square.and.arrow.up")
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
         }
         .padding(.vertical, 4)
