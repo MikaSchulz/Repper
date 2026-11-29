@@ -19,6 +19,13 @@ import { RepCounter } from '../web/pipeline.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, 'fixtures');
 const expected = JSON.parse(readFileSync(join(fixtures, 'expected.json'), 'utf8'));
+// The pins live in test/streaming_pins.json, which is in version control. They used to
+// live in expected.json, which is written by scripts/make_fixtures.py and excluded by
+// .gitignore -- so the numbers both ports were asserted against existed on one machine
+// and nowhere else, and when the key was renamed the generator was never taught to
+// write it. Both harnesses then compared against `undefined` and failed every fixture
+// while the ports were in fact fine. Pins that assert anything have to be committed.
+const pins = JSON.parse(readFileSync(join(here, 'streaming_pins.json'), 'utf8'));
 
 let failures = 0;
 
@@ -47,7 +54,8 @@ for (const name of Object.keys(expected)) {
   // The point of this harness is that JavaScript and Swift behave identically, so that
   // is what it asserts. Both gaps — to the offline run and to the truth — are printed
   // on every line rather than hidden behind a passing test.
-  const ok = counter.count === exp.streaming_reps_js;
+  if (!(name in pins)) throw new Error(`no pin for ${name} in test/streaming_pins.json`);
+  const ok = counter.count === pins[name];
   if (!ok) failures++;
   console.log(
     `${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(18)} js=${counter.count} ` +

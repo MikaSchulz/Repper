@@ -15,7 +15,6 @@ import Foundation
 struct Expected: Decodable {
     let true_reps: Int
     let python_reps: Int
-    let streaming_reps_swift: Int
     let record_hz: Double
 }
 
@@ -32,6 +31,17 @@ struct Parity {
         let expected = try JSONDecoder().decode(
             [String: Expected].self,
             from: Data(contentsOf: fixtures.appendingPathComponent("expected.json"))
+        )
+
+        // The pins live in test/streaming_pins.json, which is in version control, and
+        // both ports assert against the same file. They used to live in expected.json,
+        // which make_fixtures.py writes and .gitignore excludes, so the numbers existed
+        // on one machine and nowhere else; when the key was renamed the generator was
+        // never taught to write it, and both harnesses silently compared against a key
+        // that was not there.
+        let pins = try JSONDecoder().decode(
+            [String: Int].self,
+            from: Data(contentsOf: root.appendingPathComponent("test/streaming_pins.json"))
         )
 
         var failures = 0
@@ -56,7 +66,11 @@ struct Parity {
             // Measured against the Python run, not against the truth: on the two sets
             // built from partial repetitions this detector counts the extra movements,
             // and every implementation has to do so identically.
-            let ok = counter.count == exp.streaming_reps_swift
+            guard let pin = pins[name] else {
+                print("no pin for \(name) in test/streaming_pins.json")
+                exit(2)
+            }
+            let ok = counter.count == pin
             if !ok { failures += 1 }
             var line = "\(ok ? "PASS" : "FAIL")  \(name.padding(toLength: 18, withPad: " ", startingAt: 0))"
             line += "swift=\(counter.count) python=\(exp.python_reps) truth=\(exp.true_reps)"
