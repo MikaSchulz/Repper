@@ -173,8 +173,33 @@ committed: a different failure.) While it happens the count runs
 24 → 25 → 24 → 25, and the voice says the number again each time it comes back: 28
 repeated announcements across 11 of the 51 sets. Merging cannot simply go: without it
 the total rises by 17, because splitting is real too. Requiring two analyses to
-withdraw changes the total by nothing. The cause is that the segmentation near the
-right edge is unstable, where the detrend and the recentring see only one side.
+withdraw changes the total by nothing.
+
+The mechanism is the recentring. Its 20 s moving average reaches 10 s past the newest
+sample, and the moving average fills that stretch with the newest sample repeated. So
+near the edge the zero line follows whatever phase the movement is in at that instant:
+on 11-28 13:09 the line under the trough between the repetitions at 32.3 and 33.6 s
+reads +0.94, +0.61, +0.16, -0.16, -0.16, +0.65 m/s in six analyses 0.26 s apart, and
+the two lobes merge whenever it drops. The same swing is what merges the halves of a
+slow repetition that has split, which is why merging cannot simply go. Measured over the
+56 sets, against 30 errors as things stand:
+
+| change | errors |
+|---|---|
+| merge only on lobes ending 3, 5 or 10 s before the edge | 31, 31, 32 |
+| merge only on a lobe that a later whole lobe follows | 33 |
+| moving average over the samples that exist, no repeated edge sample | 37 |
+| the same, and no merging | 65 |
+| no merging | 46 |
+| lobes joined when the load sinks less than 0.3 / 0.5 / 0.7 of the smaller rise between them, no merging | 40 / 44 / 57 |
+| the same, with merging | 195 / 407 / 538 |
+
+The first wins back two of the three repetitions 11-27 21:04 loses and costs the slow
+sets about as much; the second costs them without winning anything. Both cut the
+repeated announcements, from 28 to between 17 and 23. None is an improvement. The sets
+this class costs most on, 11-27 21:04 and 11-28 13:09, move the phone 55 to 75 cm at 1
+to 1.5 s a repetition, by hand; a weight stack seldom travels that far that fast, so
+recordings on a machine are what would tell whether this class matters there at all.
 
 **A tempo that more than doubles after a long slow stretch falls inside the merge
 tolerance.** The tolerance is 0.45 of the median gap over every repetition so far.
