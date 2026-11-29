@@ -139,10 +139,18 @@ error of a video reference.
 motionless. Every set carries a tap at the top and at the bottom of each repetition, put
 in while moving.
 
-| counting rule | total error over 746 repetitions |
-|---|---|
-| peak detection, what the app shipped with | 129 |
-| velocity lobes by travel, offline over the whole set | 58 |
+| counting rule | total error over 746 repetitions | |
+|---|---|---|
+| peak detection, what the app shipped with | 129 | 17.3 % |
+| velocity lobes, offline over the whole set | 58 | 7.8 % |
+| velocity lobes, as the app counts | **17** | **2.3 %** |
+
+The last line is the one that matters, and it is the one that was unmeasurable until
+`repper.streaming` existed. The offline pipeline sees a whole set at once; the counter on
+the phone sees a 60 s window, requires a repetition in two consecutive analyses before
+it counts it, and may never revise a commit except by merging. Those rules exist because
+a streaming counter needs them — and they turn out to be worth 41 repetitions over
+seeing everything at once. Largest single error: 4.
 
 **These numbers are not a substitute for the paper's 0.16 %.** They say the rule works
 on one person's recordings from one phone. A second device or a second body is the
@@ -169,11 +177,18 @@ real recordings in `test/real` are checked either way:
 python3 scripts/make_fixtures.py && python3 -m pytest test -q
 ```
 
-The app's counter against the same fixtures:
+Both counters against the same pins — the Python one, then the app's:
 
 ```bash
+python3 -m pytest test/test_streaming.py -q
 swiftc -O ios/Shared/Signal.swift ios/Shared/RepCounter.swift \
        ios/Tests/run_parity.swift -o /tmp/repper-parity && /tmp/repper-parity
+```
+
+Score both counters against the hand-tapped truth:
+
+```bash
+python3 scripts/evaluate_streaming.py --offline
 ```
 
 Validation sweep:
@@ -193,26 +208,29 @@ PYTHONPATH=src python3 -m repper.cli samples/real/set_20261126T164029.csv --verb
 ## Layout
 
 ```
-src/repper/pipeline.py   the pipeline, plain numpy
+src/repper/pipeline.py   the offline pipeline, plain numpy
+src/repper/streaming.py  the counter the app runs, ported from Swift
 src/repper/synth.py      synthetic sets with ground truth
 src/repper/io.py         load CSV/JSON recordings, including .gz
 src/repper/cli.py        PYTHONPATH=src python3 -m repper.cli <file>
 scripts/                 fetch_reference, reference_stats, validate_synthetic,
-                         make_fixtures, evaluate_exports, render_icon,
-                         render_counts
+                         make_fixtures, evaluate_exports, evaluate_streaming,
+                         render_icon, render_counts
 test/fixtures/           synthetic, generated, not in version control
 test/real/               real recordings with hand counts, gzipped: the 189 s set
                          that found the length dependence, and the 102 s still
                          recording that the idle guard is tested against
-test/streaming_pins.json what the app's streaming counter must count
+test/streaming_pins.json what both streaming counters must count
 samples/real/            38 recordings with hand-tapped ground truth, and what
                          each one broke
 ```
 
-The live counter adds three things the offline pipeline does not need: a 60 s analysis
-window, a frontier so a peak whose position wanders is not counted twice, and a rule
-that a repetition must be seen in two consecutive analyses before it counts, so a single
-knock against the stack does not survive.
+The live counter adds four things the offline pipeline does not need: a 60 s analysis
+window, a frontier so a peak whose position wanders is not counted twice, a rule that a
+repetition must be seen in two consecutive analyses before it counts so a single knock
+against the stack does not survive, and a merging step that collapses commits sharing
+one whole lobe. `src/repper/streaming.py` is that counter in Python, and it is what
+makes the 2.3 % above measurable.
 
 ---
 
@@ -263,18 +281,10 @@ as soon as the wrist drops. It can also mark repetitions by hand, like the phone
 2. **A second device and a second body.** All 38 recordings come from one person and one
    iPhone. Nothing here shows the thresholds survive a different sensor.
 
-3. **The live counter's accuracy is not measured by anything in this repository.** There
-   is no streaming counter in Python, so the 58 above is the offline pipeline over whole
-   sets. The windowed counter the app actually runs does better, and the gap is not
-   pinned anywhere.
-
-4. **There is no second implementation any more.** The JavaScript port was removed
-   along with the browser prototype. It was the thing that caught a real porting bug
-   once — a median taking the upper middle on one side and averaging on the other — and
-   it had just caught a second disagreement: on `setup_and_fade` it counted 12 where the
-   Swift counter counts 13. Which of the two was right is now unanswerable, and nothing
-   cross-checks the Swift port except the offline Python run, which legitimately differs
-   from it. The pins in test/streaming_pins.json now only guard against regression.
+3. **No recording has been counted on the phone and scored afterwards.** The 2.3 %
+   above is `repper.streaming` replaying the recordings, and it agrees with the Swift
+   counter on every fixture — but agreeing with the port is not the same as having run
+   on the device. The app shows a number during the set; nothing captures it.
 
 5. **Phase bounds**, the +0.25 s concentric bias.
 

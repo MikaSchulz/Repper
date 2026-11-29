@@ -171,7 +171,12 @@ def recentre(v: np.ndarray, fs: float, span_s: float) -> np.ndarray:
 
 
 def positive_lobes(v: np.ndarray, fs: float):
-    """Split the velocity into concentric lobes: (peak index, travel) per lobe.
+    """Split the velocity into concentric lobes.
+
+    Returns `(peaks, travel, at_edge, bounds)`: the peak index inside each lobe, how
+    far the load travelled over it, whether the window cut the lobe off, and the
+    lobe's half-open sample bounds. The bounds are what the streaming counter needs to
+    tell whether two commits fell inside one lobe, which is one repetition.
 
     A repetition is one positive lobe bounded by zero crossings — the concentric
     phase — which is the model the published method already works in, since it reads
@@ -209,18 +214,21 @@ def positive_lobes(v: np.ndarray, fs: float):
     if pos[-1]:
         ends = np.concatenate([ends, [len(v)]])
     if len(starts) == 0 or len(ends) == 0:
-        return np.array([], dtype=int), np.array([]), np.array([], dtype=bool)
+        return (np.array([], dtype=int), np.array([]),
+                np.array([], dtype=bool), [])
     if ends[0] < starts[0]:
         ends = ends[1:]
     n = min(len(starts), len(ends))
-    peaks, travel = [], []
+    peaks, travel, bounds = [], [], []
     for a, b in zip(starts[:n], ends[:n]):
         if b - a < 3:
             continue
         peaks.append(a + int(np.argmax(v[a:b])))
         travel.append(float(np.trapezoid(v[a:b], dx=1.0 / fs)))
         edge_lobe.append(a == 0 or b >= len(v))
-    return np.array(peaks, dtype=int), np.array(travel), np.array(edge_lobe)
+        bounds.append((int(a), int(b)))
+    return (np.array(peaks, dtype=int), np.array(travel),
+            np.array(edge_lobe), bounds)
 
 
 # --------------------------------------------------------------------------
@@ -344,7 +352,7 @@ def detect_reps(
     if scale < min_velocity:
         peaks, prom = np.array([], dtype=int), np.array([])
     else:
-        peaks, travel, _ = positive_lobes(recentre(v, fs, baseline_span_s), fs)
+        peaks, travel, _, _ = positive_lobes(recentre(v, fs, baseline_span_s), fs)
         if len(peaks):
             keep = travel >= travel_frac * np.median(travel)
             peaks, prom = peaks[keep], travel[keep]

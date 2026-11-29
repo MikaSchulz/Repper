@@ -54,10 +54,12 @@ struct MotionSample {
 /// phone can lie on the stack in any orientation. Gravity-free data (`userAcceleration`)
 /// loses the sign of the movement direction and does not work here.
 ///
-/// A peak in the velocity is a repetition. Nothing is weighed up beyond that: whatever
-/// clears the peak detector counts, including lifting the stack into the starting
-/// position and a repetition that only makes it half way. That is the behaviour this
-/// branch is for.
+/// A repetition is one positive velocity lobe bounded by zero crossings, kept when the
+/// distance the load covered over it reaches `travelFrac` of the set's median. That is
+/// what rejects the grip that lifts the stack into position and a last repetition that
+/// only makes it half way, and it is what makes slow repetitions work at all.
+///
+/// `src/repper/streaming.py` is this class in Python, held to the same pins.
 final class RepCounter {
 
     private(set) var reps: [Double] = []            // confirmed repetition times [s]

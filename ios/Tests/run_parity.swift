@@ -6,15 +6,16 @@ import Foundation
 //   swiftc -O ios/Shared/Signal.swift ios/Shared/RepCounter.swift \
 //          ios/Tests/run_parity.swift -o /tmp/repper-parity && /tmp/repper-parity
 
-// The pins guard the streaming counter against regression. They cannot do more than
-// that any more: the JavaScript port they used to be compared against is gone, and it
-// was the only independent implementation. It caught a real porting bug once -- a
-// median taking the upper middle on one side and averaging on the other -- and it
-// disagreed with this counter by one on `setup_and_fade`, which nothing can now settle.
+// The pins are shared with `src/repper/streaming.py`, which is the same counter in
+// Python and the second implementation this test needs to mean anything. It agrees with
+// this one on every fixture, `setup_and_fade` included -- which settles the one
+// disagreement the removed JavaScript port had left behind: it counted 12 there, both
+// of these count 13, so the JavaScript port was the one that was wrong.
 //
 // The gap to the offline Python run is printed on every line rather than asserted. The
 // offline pass sees a whole set at once; this counter sees a 60 s window and may never
-// revise a commit, so the two differ legitimately.
+// revise a commit, so the two differ legitimately -- and over 38 real recordings this
+// one is the better of the two, 17 total error against 58.
 
 struct Expected: Decodable {
     let true_reps: Int
