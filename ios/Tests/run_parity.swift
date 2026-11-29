@@ -14,8 +14,8 @@ import Foundation
 //
 // The gap to the offline Python run is printed on every line rather than asserted. The
 // offline pass sees a whole set at once; this counter sees a 60 s window and may never
-// revise a commit, so the two differ legitimately -- and over 38 real recordings this
-// one is the better of the two, 17 total error against 58.
+// revise a commit, so the two differ legitimately -- and over 51 real recordings this
+// one is the better of the two, 29 total error against 82.
 
 struct Expected: Decodable {
     let true_reps: Int
