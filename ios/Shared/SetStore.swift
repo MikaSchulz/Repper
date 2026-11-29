@@ -95,6 +95,17 @@ final class SetStore: ObservableObject {
         save()
     }
 
+    /// When the set was done, corrected by hand. The list stays newest first, so a set
+    /// moved in time moves in the list with it.
+    func setDate(_ value: Date, for record: SetRecord) {
+        guard let i = records.firstIndex(where: { $0.id == record.id }) else { return }
+        records[i].date = value
+        let changed = records[i]
+        records.sort { $0.date > $1.date }
+        writeSummary(for: changed)
+        save()
+    }
+
     func setTrueReps(_ value: Int?, for record: SetRecord) {
         guard let i = records.firstIndex(where: { $0.id == record.id }) else { return }
         records[i].trueReps = value

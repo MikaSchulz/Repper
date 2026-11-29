@@ -22,6 +22,7 @@ struct SetDetailView: View {
     @State private var selected: Mark?
     @State private var loading = true
     @State private var note = ""
+    @State private var date = Date()
 
     /// Fixed for the recording, so it is computed once rather than per drawn point.
     /// It used to be `vel.map(abs).max()` inside the y mapping, which allocated an
@@ -428,27 +429,45 @@ struct SetDetailView: View {
 
     // MARK: - Chrome
 
-    /// The same head as the set's row in History: what the set was, editable, and when.
+    /// What the set was and when, both editable. The name sits in a field drawn like the
+    /// one on the main screen, so it reads as something to type into; the date and time
+    /// are the system's own pickers.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
-                                           : "Which exercise? (e.g. Lat Pulldown 60 kg)",
-                      text: $note, axis: .vertical)
-                .font(.headline)
-                .lineLimit(1...2)
-                .textFieldStyle(.plain)
-                .onAppear {
-                    note = store.records.first { $0.id == record.id }?.note ?? record.note ?? ""
-                }
-                // Saved on every keystroke, as in History: leaving the screen is the
-                // normal way to finish, and it must not drop the text.
-                .onChange(of: note) { _, new in store.setNote(new, for: record) }
-                .submitLabel(.done)
-            Text(verbatim: "\(record.shortDate) · \(record.duration.fixed(0)) s")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "tag").foregroundStyle(.secondary)
+                TextField(record.isMeasurement ? "How did you move? (e.g. phone flat, arm at 90°)"
+                                               : "Which exercise? (e.g. Lat Pulldown 60 kg)",
+                          text: $note, axis: .vertical)
+                    .font(.headline)
+                    .lineLimit(1...2)
+                    .textFieldStyle(.plain)
+                    // Saved on every keystroke, as in History: leaving the screen is the
+                    // normal way to finish, and it must not drop the text.
+                    .onChange(of: note) { _, new in store.setNote(new, for: record) }
+                    .submitLabel(.done)
+                Image(systemName: "pencil").foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+
+            HStack(spacing: 8) {
+                DatePicker("Date", selection: $date,
+                           displayedComponents: [.date, .hourAndMinute])
+                    .labelsHidden()
+                    .onChange(of: date) { _, new in store.setDate(new, for: record) }
+                Text(verbatim: "· \(record.duration.fixed(0)) s")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear {
+            let current = store.records.first { $0.id == record.id } ?? record
+            note = current.note ?? ""
+            date = current.date
+        }
     }
 
     private var legend: some View {
