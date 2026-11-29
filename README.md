@@ -225,12 +225,14 @@ samples/real/            38 recordings with hand-tapped ground truth, and what
                          each one broke
 ```
 
-The live counter adds four things the offline pipeline does not need: a 60 s analysis
+The live counter adds five things the offline pipeline does not need: a 60 s analysis
 window, a frontier so a peak whose position wanders is not counted twice, a rule that a
 repetition must be seen in two consecutive analyses before it counts so a single knock
-against the stack does not survive, and a merging step that collapses commits sharing
-one whole lobe. `src/repper/streaming.py` is that counter in Python, and it is what
-makes the 2.3 % above measurable.
+against the stack does not survive, a merging step that collapses commits sharing one
+whole lobe, and a last pass on Stop in which a lobe that has closed counts on one
+sighting, so the repetition finished just before Stop is not lost.
+`src/repper/streaming.py` is that counter in Python, and it is what makes the figures
+above measurable.
 
 ---
 

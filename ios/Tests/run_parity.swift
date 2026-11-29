@@ -66,7 +66,7 @@ struct Parity {
                     nextUpdate = f[0] + 0.25
                 }
             }
-            counter.update()
+            counter.finish()                            // what the app does on Stop
 
             // Measured against the Python run, not against the truth: on the two sets
             // built from partial repetitions this detector counts the extra movements,

@@ -345,6 +345,10 @@ final class RepSession: ObservableObject {
         #if canImport(UIKit)
         UIApplication.shared.isIdleTimerDisabled = false
         #endif
+        // One last pass over everything that arrived, so a repetition finished just
+        // before Stop is not lost waiting for a second sighting that will never come.
+        drainInbox()
+        counter.finish()
         refresh()
         feedback.release()
         archiveIfNeeded()

@@ -184,6 +184,7 @@ final class WatchSession: WatchLink {
         motion.stopAccelerometerUpdates()
         timer?.invalidate()
         timer = nil
+        if isRunning { refresh(final: true) }   // as on the phone: a last pass on Stop
         isRunning = false
         endWorkout()
     }
@@ -197,8 +198,8 @@ final class WatchSession: WatchLink {
                                   z: d.acceleration.z * g))
     }
 
-    private func refresh() {
-        let r = counter.update()
+    private func refresh(final: Bool = false) {
+        let r = final ? counter.finish() : counter.update()
         count = counter.count
         if count > lastCount {
             lastCount = count

@@ -133,7 +133,7 @@ final class RepCounter {
 
     /// Re-analyse the trailing window and confirm any new repetitions.
     @discardableResult
-    func update() -> Analysis? {
+    func update(final: Bool = false) -> Analysis? {
         guard samples.count >= Int(cfg.fs / 2) else { return nil }
         let tNow = samples[samples.count - 1].t
         let from = tNow - cfg.windowS
@@ -160,28 +160,42 @@ final class RepCounter {
         // A peak has to show up in consecutive analyses before it counts. A single knock
         // against the stack can look like a repetition in one window; it does not
         // survive the next one.
+        //
+        // Except on the last pass: no further analysis is coming, so waiting for one
+        // would lose a repetition finished just before Stop. A lobe that has closed
+        // inside the data counts on that one sighting; one still open is a movement the
+        // set did not finish, and does not.
         let tol = mergeTolerance
+        let lag = final ? 0 : cfg.confirmLagS
+        let needed = final ? 1 : cfg.sightings
         var seen: [(t: Double, seen: Int)] = []
         for (k, p) in r.peaks.enumerated() {
             let tp = r.t[p]
-            if tp > tNow - cfg.confirmLagS { continue }     // too fresh to be stable
+            if tp > tNow - lag { continue }                 // too fresh to be stable
             if tp <= frontier + tol { continue }            // same repetition, shifted
+            if final && !r.wholeLobes.contains(where: { tp >= $0.start && tp <= $0.end }) {
+                continue                                    // still open when the set ended
+            }
             let prior = pending.first { abs($0.t - tp) < tol }
             let entry = (t: tp, seen: (prior?.seen ?? 0) + 1)
             seen.append(entry)
-            if entry.seen >= cfg.sightings {
+            if entry.seen >= needed {
                 reps.append(tp)
                 travels.append(k < r.travel.count ? r.travel[k] : 0)
                 phases.append(nil)                          // resolved once the ecc lands
                 frontier = tp
             }
         }
-        pending = seen.filter { $0.seen < cfg.sightings }
+        pending = seen.filter { $0.seen < needed }
 
         mergeInsideLobes(r)
         resolvePhases(r)
         return r
     }
+
+    /// The pass to make on Stop. See `update(final:)` for what it relaxes.
+    @discardableResult
+    func finish() -> Analysis? { update(final: true) }
 
     /// Repetitions sharing one whole lobe were one repetition all along.
     ///

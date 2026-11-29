@@ -194,7 +194,7 @@ class RepCounter:
 
     # -- the pass ---------------------------------------------------------
 
-    def update(self) -> Analysis | None:
+    def update(self, final: bool = False) -> Analysis | None:
         if len(self._t) < int(self.cfg.fs / 2):
             return None
         t_now = self._t[-1]
@@ -229,27 +229,40 @@ class RepCounter:
         # A peak has to show up in consecutive analyses before it counts. A single
         # knock against the stack can look like a repetition in one window; it does not
         # survive the next one.
+        #
+        # Except on the last pass: no further analysis is coming, so waiting for one
+        # would lose a repetition finished just before Stop. A lobe that has closed
+        # inside the data counts on that one sighting; one still open is a movement the
+        # set did not finish, and does not.
         tol = self._merge_tolerance()
+        lag = 0.0 if final else self.cfg.confirm_lag_s
+        needed = 1 if final else self.cfg.sightings
         seen: list[tuple[float, int]] = []
         for k, p in enumerate(r.peaks):
             tp = float(r.t[p])
-            if tp > t_now - self.cfg.confirm_lag_s:      # too fresh to be stable
+            if tp > t_now - lag:                         # too fresh to be stable
                 continue
             if tp <= self._frontier + tol:               # same repetition, shifted
                 continue
+            if final and not any(a <= tp <= b for a, b in r.whole_lobes):
+                continue                                 # still open when the set ended
             prior = next((n for pt, n in self._pending if abs(pt - tp) < tol), 0)
             entry = (tp, prior + 1)
             seen.append(entry)
-            if entry[1] >= self.cfg.sightings:
+            if entry[1] >= needed:
                 self.reps.append(tp)
                 self.travels.append(float(r.travel[k]) if k < len(r.travel) else 0.0)
                 self.phases.append(None)                 # resolved once the ecc lands
                 self._frontier = tp
-        self._pending = [e for e in seen if e[1] < self.cfg.sightings]
+        self._pending = [e for e in seen if e[1] < needed]
 
         self._merge_inside_lobes(r)
         self._resolve_phases(r)
         return r
+
+    def finish(self) -> Analysis | None:
+        """The pass the app makes on Stop. See `update` for what it relaxes."""
+        return self.update(final=True)
 
     # -- self-correction --------------------------------------------------
 
@@ -318,8 +331,10 @@ def count_recording(t, ax, ay, az, config: StreamConfig | None = None,
     """Replay a whole recording through the counter at the app's update cadence.
 
     The app's UI timer fires four times a second, so the counter is asked for a verdict
-    every 250 ms of signal time. Replaying at that cadence is what makes the result
-    comparable to the number the phone showed.
+    every 250 ms of signal time, and once more through `finish` when the set is
+    stopped. Replaying exactly that is what makes the result comparable to the number
+    the phone showed. An extra plain `update` at the end, which this function used to
+    make and the phone never did, flattered the score by two repetitions.
     """
     c = RepCounter(config)
     step = 1.0 / update_hz
@@ -329,7 +344,7 @@ def count_recording(t, ax, ay, az, config: StreamConfig | None = None,
         if t[i] >= next_update:
             c.update()
             next_update = t[i] + step
-    c.update()
+    c.finish()
     return c
 
 

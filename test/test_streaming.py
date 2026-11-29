@@ -130,6 +130,39 @@ class TestBehaviour(unittest.TestCase):
         self.assertTrue(0.5 < ecc < 4.0, ecc)
 
 
+    def test_stop_counts_a_closed_lobe_and_nothing_still_open(self):
+        """The pass on Stop relaxes the two-sightings rule, and only that far.
+
+        Stopping the same set at every half second from 20 to 60 s: the last pass adds at
+        most one repetition, never takes one away, and whatever it adds lies inside a
+        lobe that closed before the data ended. Somewhere in that range it has to add one,
+        or the test proves nothing.
+        """
+        import copy
+        t, x, y, z = load(REAL / "set_20261126T164029.csv.gz")
+        c = RepCounter()
+        nxt, cut, gained = 0.0, 20.0, 0
+        for i in range(len(t)):
+            c.push(t[i], x[i], y[i], z[i])
+            if t[i] >= nxt:
+                c.update()
+                nxt = t[i] + 0.25
+            if t[i] >= cut:
+                stopped = copy.deepcopy(c)
+                before = list(stopped.reps)
+                stopped.finish()
+                added = stopped.reps[len(before):]
+                self.assertEqual(stopped.reps[:len(before)], before, f"stop at {cut:.1f} s")
+                self.assertLessEqual(len(added), 1, f"stop at {cut:.1f} s")
+                for v in added:
+                    self.assertTrue(any(a <= v <= b for a, b in stopped.last.whole_lobes),
+                                    f"stop at {cut:.1f} s counted an open lobe at {v:.2f} s")
+                gained += len(added)
+                cut += 0.5
+                if cut > 60.0:
+                    break
+        self.assertGreater(gained, 0)
+
 class TestSwiftConventions(unittest.TestCase):
     """Two places where numpy would quietly disagree with the app."""
 
