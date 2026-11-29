@@ -149,7 +149,7 @@ private struct SetRow: View {
     private var shown: Int { draft ?? record.trueReps ?? record.count }
     private var confirmed: Bool { record.trueReps != nil && draft == nil }
 
-    /// One control in the shape of a stepper: - and + correct the figure, the circle at
+    /// One control in the shape of a stepper: - and + correct the figure, the check at
     /// the end confirms it, like a radio button. A correction switches the circle off
     /// again and takes back what was confirmed, so a figure is only ever stored as the
     /// true count once it has been confirmed as it stands. A correct count takes one
@@ -161,9 +161,12 @@ private struct SetRow: View {
             Divider().frame(height: 18)
             segment(Image(systemName: "plus"), label: Text("One more")) { correct(by: 1) }
             Divider().frame(height: 18)
-            segment(Image(systemName: confirmed ? "checkmark.circle.fill" : "circle"),
+            // A check in both states, so it reads as "confirm" before it is pressed:
+            // an outline in the tap colour while open, filled green once confirmed. An
+            // empty grey circle said nothing to anyone who had not been told.
+            segment(Image(systemName: confirmed ? "checkmark.circle.fill" : "checkmark.circle"),
                     label: confirmed ? Text("Confirmed") : Text("Confirm")) { toggleConfirmed() }
-                .foregroundStyle(confirmed ? Color.green : Color.secondary)
+                .foregroundStyle(confirmed ? Color.green : Color.accentColor)
         }
         .background(Color(.tertiarySystemFill), in: Capsule())
     }
