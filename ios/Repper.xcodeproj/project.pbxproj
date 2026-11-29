@@ -305,6 +305,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = L8NH3GL553;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "count-*.m4a counts-*.json";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Repper startet auf der Uhr eine Workout-Sitzung, damit sie waehrend des Satzes weiterzaehlt.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Repper startet auf der Uhr eine Workout-Sitzung, damit sie waehrend des Satzes weiterzaehlt.";

@@ -22,6 +22,18 @@
 # Premium voices are downloaded under System Settings › Accessibility › Read & Speak ›
 # System voice › (i). Nothing here can install them, and `say` only offers what is
 # installed, so the pick below is made from that.
+#
+# Licence. These are recordings of Apple's system voices, which the macOS licence allows
+# "to create your own original content and projects for your personal, non-commercial
+# use" and nothing else: it names recording, publishing and redistribution "in a
+# profit, non-profit, public sharing or commercial context" as excluded. So the clips
+# are for builds on your own phone only. The Repper target's Release configuration
+# leaves them out of the bundle (EXCLUDED_SOURCE_FILE_NAMES), which is what every
+# Archive for TestFlight or the App Store uses, and those builds count with the
+# synthesiser instead: the voice then runs on the user's own device, which is what the
+# API is for. Clips from a source licensed for redistribution (your own recording, a
+# voice actor, a TTS service whose terms allow it) need that exclusion lifted, on
+# purpose and not before.
 
 set -euo pipefail
 
@@ -80,9 +92,12 @@ cat > "$out/counts-$lang.json" <<JSON
 {
   "voice": "$voice",
   "locale": "$locale",
-  "max": $max
+  "max": $max,
+  "licence": "Apple system voice via say: personal, non-commercial use only"
 }
 JSON
 
 printf 'Rendered %s %s clips with "%s" into %s\n' \
     "$max" "$locale" "$voice" "${out#"$repo"/}"
+echo "Debug builds only: Release leaves them out, since Apple's voices are licensed"
+echo "for personal use and must not ship in a TestFlight or App Store build."
