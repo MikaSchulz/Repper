@@ -91,18 +91,26 @@ struct ContentView: View {
 
     private var landscapeLayout: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 8) {
-                topBar
+            VStack(spacing: 6) {
                 if session.devMode { modePicker }
-                counterView(size: 62)
+                // Every point of this column's 370 is spoken for in measurement mode,
+                // so the count shares its row with the three buttons instead of each
+                // taking one of their own.
+                HStack(spacing: 8) {
+                    counterView(size: 62)
+                    Spacer(minLength: 0)
+                    historyButton
+                    resetButton
+                    settingsButton
+                }
                 statsRow(compact: true)
                 // Both modes carry a label -- the exercise in training, the series in
                 // measurement -- and landscape was still hiding it in training.
                 seriesStrip
                 Spacer(minLength: 0)
-                startRow(height: 60, titleSize: 24)
+                startRow(height: 56, titleSize: 24)
             }
-            .frame(width: 208)
+            .frame(width: 236)
 
             plotWithZones
         }
@@ -146,28 +154,33 @@ struct ContentView: View {
 
     // MARK: - Count
 
-    private var counter: some View { counterView(size: 96) }
+    /// The figure the whole screen exists for, read from a bench a metre away: half as
+    /// large again as it was, with the room taken from the plot.
+    private var counter: some View { counterView(size: 140) }
 
+    /// One text for both the countdown and the count, so the plot below does not jump
+    /// when one turns into the other: the countdown's caption used to be a second line
+    /// that came and went. Digits roll rather than swap, which is what makes a change
+    /// visible from the corner of an eye.
+    ///
+    /// No live phase label under the count: whether this moment is the way up or the
+    /// way down is something the lifter knows better than the phone does.
     private func counterView(size: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            if let seconds = session.countdown {
-                Text("\(seconds)")
-                    .font(.system(size: size, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.orange)
-                Text("STARTING IN").font(.caption2).tracking(2).foregroundStyle(.secondary)
-            } else {
-                // No live phase label under the count: whether this moment is the way
-                // up or the way down is something the lifter knows better than the
-                // phone does. What is worth knowing about the phases is how long each
-                // one took, and that is in the stats row as con / ecc.
-                Text("\(session.count)")
-                    .font(.system(size: size, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
+        let value = session.countdown ?? session.count
+        return Text("\(value)")
+            .font(.system(size: size, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(session.countdown == nil ? Color.primary : Color.orange)
+            .contentTransition(.numericText(countsDown: session.countdown != nil))
+            .animation(.snappy, value: value)
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
+            .overlay(alignment: .bottom) {
+                if session.countdown != nil {
+                    Text("STARTING IN").font(.caption).tracking(2)
+                        .foregroundStyle(.secondary)
+                }
             }
-        }
     }
 
     /// Names the upper tap zone. The boundary between the two has to be readable at a
@@ -229,8 +242,8 @@ struct ContentView: View {
 
     // MARK: - Stats
 
-    /// Four figures. In the 208 pt landscape column they do not fit on one line --
-    /// 49 points each leaves no room for a number with a word under it -- so there they
+    /// Four figures. In the 236 pt landscape column they do not fit on one line --
+    /// 53 points each leaves no room for a number with a word under it -- so there they
     /// go two by two.
     private func statsRow(compact: Bool) -> some View {
         Group {
@@ -238,17 +251,16 @@ struct ContentView: View {
                 // Training shows what a set is: how long it took and how far the load
                 // moved. The sampling rate and the phase durations exist to judge the
                 // detector, so they appear with the mode that exists for judging it.
-                HStack(spacing: 12) { durationItem; travelItem }
+                HStack(spacing: 8) { durationItem; travelItem }
             } else if compact {
-                VStack(spacing: 4) {
-                    HStack(spacing: 12) { rateItem; durationItem }
-                    HStack(spacing: 12) { travelItem; phaseItem }
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) { rateItem; durationItem }
+                    HStack(spacing: 8) { travelItem; phaseItem }
                 }
             } else {
-                HStack(spacing: 12) { rateItem; durationItem; travelItem; phaseItem }
+                HStack(spacing: 8) { rateItem; durationItem; travelItem; phaseItem }
             }
         }
-        .font(.caption2)
     }
 
     private var rateItem: some View {
@@ -278,12 +290,25 @@ struct ContentView: View {
     }
 
     /// Both arguments arrive translated and formatted, so they are shown as they are.
+    ///
+    /// A tile each, the figure large and the name small under it. They were one
+    /// 11-point line each, the figure no larger than its name, floating between the
+    /// plot and the label strip with nothing to say where one ended.
     private func statItem(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 1) {
-            Text(value).monospacedDigit().foregroundStyle(.primary)
-            Text(label).foregroundStyle(.secondary)
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(.title3, design: .rounded).weight(.semibold))
+                .monospacedDigit()
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
+        .background(Style.fill, in: RoundedRectangle(cornerRadius: Style.radius))
     }
 
     private var phaseText: String {
@@ -297,37 +322,40 @@ struct ContentView: View {
     /// while it runs goes to the top corners, where every iOS screen keeps it. These were
     /// a row of four over Start, in 11-point type and in two heights, because two of
     /// them carried a second line and two did not.
+    ///
+    /// History no longer shows how many sets it holds: that number is read in the
+    /// history, and without it the three buttons are one shape and one size.
     private var topBar: some View {
         HStack(spacing: 8) {
-            Button { showHistory = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "list.bullet")
-                    if !session.store.records.isEmpty {
-                        Text(verbatim: "\(session.store.records.count)").monospacedDigit()
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(minWidth: Style.button, minHeight: Style.button)
-                .background(Style.fill, in: Capsule())
-                .contentShape(Capsule())
-            }
-            .accessibilityLabel(Text("History"))
+            historyButton
             Spacer()
-            iconButton("arrow.counterclockwise", "Reset") { session.reset() }
-            iconButton("gearshape", "Settings") { showSettings = true }
+            resetButton
+            settingsButton
         }
-        .font(.body.weight(.semibold))
-        .buttonStyle(.plain)
+    }
+
+    private var historyButton: some View {
+        iconButton("list.bullet", "History") { showHistory = true }
+    }
+
+    private var resetButton: some View {
+        iconButton("arrow.counterclockwise", "Reset") { session.reset() }
+    }
+
+    private var settingsButton: some View {
+        iconButton("gearshape", "Settings") { showSettings = true }
     }
 
     private func iconButton(_ symbol: String, _ title: LocalizedStringKey,
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
+                .font(.body.weight(.semibold))
                 .frame(width: Style.button, height: Style.button)
                 .background(Style.fill, in: Circle())
                 .contentShape(Circle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
     }
 
