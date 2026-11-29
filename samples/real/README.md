@@ -1,12 +1,12 @@
 # Real recordings with hand-tapped ground truth
 
-Fifty-one sets recorded with the app between 24 and 29 November 2026, most of them with
+Fifty-six sets recorded with the app between 24 and 29 November 2026, most of them with
 the phone held and moved up and down by hand at varying tempo. Every set carries a tap
-at the top and at the bottom of each repetition, put in while moving: 964 marked
-repetitions in all, three sets of a phone left motionless.
+at the top and at the bottom of each repetition, put in while moving: 1014 marked
+repetitions in all, three sets of a phone left motionless. Five carry a measured travel.
 
 They come in two groups. The 38 up to 27 November 16:52 are the sets the counter was
-developed on. The 13 after them are a holdout: recorded once the rules had settled and
+developed on. The 18 after them are a holdout: recorded once the rules had settled and
 never used to choose one. See [the holdout](#the-holdout-27-to-29-november).
 
 These are the first recordings in this project that are neither synthetic nor
@@ -20,8 +20,10 @@ not produce.
 `index.json` holds one record per set: what the detector counted (`count`), the
 repetition times it committed (`repTimes`), the taps (`manualMarks` at the top,
 `manualBottoms` at the bottom), and `trueReps`, which follows the top taps. Each record
-names its raw signal in `rawFile`. Two records carry a `trueRepsNote`: their taps hold a
-double tap, kept as recorded, and `trueReps` is one less than the taps say.
+names its raw signal in `rawFile`. Three records carry a `trueRepsNote`: two hold a
+double tap, kept as recorded, with `trueReps` one less than the taps say; the third
+explains a movement made before the taps begin. Five carry `measuredTravel` [m], the
+distance the load was moved, measured for that set.
 
 The CSVs are `t,x,y,z` — raw accelerometer including gravity, in m/s², at 100 Hz, with
 timestamps relative to the first sample of that recording.
@@ -84,6 +86,11 @@ peak-counting rule. Bold marks an error of more than one.
 | 11-29 00:29 | 40 | **38** | 2.0 s | 78 s | — |
 | 11-29 00:35 | 9 | **11** | 11.1 s | 108 s | — |
 | 11-29 00:36 | 11 | 11 | 4.3 s | 48 s | — |
+| 11-29 10:39 | 6 | 6 | 4.4 s | 27 s | 40cm hub |
+| 11-29 10:40 | 6 | 6 | 4.0 s | 24 s | 60 cm hub |
+| 11-29 10:42 | 20 | 20 | 2.0 s | 42 s | 10 cm hub schnell |
+| 11-29 10:43 | 6 | 7 | 5.3 s | 37 s | 10 cm hub langsam |
+| 11-29 10:44 | 12 | 12 | 3.0 s | 36 s | 30 cm hub |
 
 The label is the note typed into the app, and it is not always about the set it sits
 on: "Sehr langsam" on sets at 1.5 s per repetition looks like a note left standing from
@@ -115,19 +122,19 @@ merging.
 
 ## The holdout: 27 to 29 November
 
-The thirteen sets from 11-27 17:55 on were recorded after the counter had settled, and
+The eighteen sets from 11-27 17:55 on were recorded after the counter had settled, and
 none of them was used to choose a rule or a constant. The phone counted them with the
 rules this repository holds, all but the pass on Stop, so their `counted` column is
 the counter itself and not a predecessor.
 
-| | 38 sets, 746 reps | holdout, 13 sets, 218 reps |
+| | 38 sets, 746 reps | holdout, 18 sets, 268 reps |
 |---|---|---|
-| the phone, at the time | 129 (17.3 %), peak rule | 14 (6.4 %) |
-| the counter as it is now | 17 (2.3 %) | 12 (5.5 %) |
-| offline, whole set at once | 58 (7.8 %) | 24 (11.0 %) |
+| the phone, at the time | 129 (17.3 %), peak rule | 15 (5.6 %) |
+| the counter as it is now | 17 (2.3 %) | 13 (4.9 %) |
+| offline, whole set at once | 58 (7.8 %) | 25 (9.3 %) |
 
 On sets it had not seen the error more than doubled. 2.3 % is what these rules achieve
-on the recordings that shaped them; 5.5 % is the better estimate of what they achieve.
+on the recordings that shaped them; 4.9 % is the better estimate of what they achieve.
 
 Replaying the exported sets through `repper.streaming` the way the phone ran then, an
 analysis every 250 ms and nothing on Stop, reproduces the phone: the same count on 24
@@ -141,7 +148,10 @@ by two repetitions over the 51 sets; that is gone.
 the two: 11-27 21:04 at 5.0 and 5.2 s (44 taps, 43 repetitions) and 11-28 13:55 at 39.5
 and 40.2 s (5 taps, 4). The taps are kept as recorded; `trueReps` and `trueRepsNote`
 carry the correction. 11-27 19:31 is missing one bottom tap, which changes nothing.
-11-28 13:30, a measurement set with no taps at all, is not here.
+11-28 13:30, a measurement set with no taps at all, is not here. 11-29 10:43 has six top
+taps and seven bottom taps, and the signal one more 10 cm up-and-down at 1.0 s, before
+the first tap at 5.5 s; the counter and the offline pass both count seven. Probably a
+repetition made before tapping began, but the taps say six and that is what stands.
 
 ### What the holdout found
 
@@ -183,9 +193,23 @@ reject the real first repetition, which measures 2 cm at that moment too.
 
 ### The distance per repetition
 
-The app shows how far the load moved, from the lobe at the moment it is committed. Two
-analyses of the same data, the app's and one over the whole set, put it at 0.6 to 1.7
-times each other at tempos up to 5 s per repetition, and the app's figure is about half
-the other's above that, where the lobe is measured while it is still close to the
-window's edge. Neither has been compared with a measured stack travel, so neither is
-the right one; what this shows is the size of the uncertainty.
+The five sets of 11-29 10:39 to 10:44 were moved over a measured distance: 10 cm twice,
+fast and slow, then 30, 40 and 60 cm. Against those, the integral itself is right. One
+analysis over the whole set puts the set's median at 1.01 to 1.04 times the measurement,
+0.88 on the 40 cm set, and the middle 80 % of its single repetitions within 0.90 to
+1.15.
+
+What was wrong was the moment the app read it. It took the distance from the analysis
+that committed the repetition, when the lobe sits at the newest edge of the window, and
+the middle 80 % of single repetitions came out at 0.65 to 1.68 times the measurement,
+and the fast 10 cm set's median at 1.56; the phone and the replay disagreed on single
+repetitions by up to 31 cm, depending on which pass happened to commit them. Every
+analysis that
+sees a repetition's lobe whole now reads it again, and the reading taken farthest from
+the window's edges stands: set medians 0.88 to 1.04, single repetitions mostly within
+0.87 to 1.12 (the middle 80 %). Re-reading on the last sighting is as good on these
+short sets but worse on long ones, where the last sighting is at the window's other
+edge; the median of all sightings is worse on these and no better on long ones.
+
+All five sets are shorter than the window. On longer ones the reading can only be
+compared with the whole-set analysis, which it matches to 0.91 to 1.10 per set.

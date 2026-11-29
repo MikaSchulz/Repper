@@ -155,13 +155,29 @@ class TestBehaviour(unittest.TestCase):
                 self.assertEqual(stopped.reps[:len(before)], before, f"stop at {cut:.1f} s")
                 self.assertLessEqual(len(added), 1, f"stop at {cut:.1f} s")
                 for v in added:
-                    self.assertTrue(any(a <= v <= b for a, b in stopped.last.whole_lobes),
+                    self.assertTrue(any(a <= v <= b for a, b, _ in stopped.last.whole_lobes),
                                     f"stop at {cut:.1f} s counted an open lobe at {v:.2f} s")
                 gained += len(added)
                 cut += 0.5
                 if cut > 60.0:
                     break
         self.assertGreater(gained, 0)
+
+    def test_the_distance_matches_a_measured_travel(self):
+        """Five sets whose travel was measured, 10 to 60 cm.
+
+        The set's median distance has to land within 15 % of the measurement. Read at
+        the moment of commit, as the app did before, it missed by up to 56 %.
+        """
+        index = json.loads((ROOT / "samples" / "real" / "index.json").read_text())
+        measured = [r for r in index if r.get("measuredTravel")]
+        self.assertGreaterEqual(len(measured), 5)
+        for rec in measured:
+            with self.subTest(rec["rawFile"]):
+                t, x, y, z = load(ROOT / "samples" / "real" / rec["rawFile"])
+                m = count_recording(t, x, y, z).median_travel
+                self.assertLess(abs(m / rec["measuredTravel"] - 1), 0.15,
+                                f"{100 * m:.0f} cm for {100 * rec['measuredTravel']:.0f} cm")
 
 class TestSwiftConventions(unittest.TestCase):
     """Two places where numpy would quietly disagree with the app."""

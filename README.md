@@ -4,7 +4,7 @@ Counting gym repetitions from a smartphone accelerometer lying on a machine's we
 stack. Velocity domain, after Viecelli et al. 2020 (`10.1371/journal.pone.0235156`).
 
 What is here: the pipeline in Python, the same pipeline ported to Swift for the app, a
-generator for synthetic sets with ground truth, 51 real recordings with hand-tapped
+generator for synthetic sets with ground truth, 56 real recordings with hand-tapped
 ground truth, tests for both implementations, and an iPhone app with a watch companion.
 
 Dependencies: Python 3.10+ with numpy. Xcode, for the app. Nothing else.
@@ -135,20 +135,20 @@ error of a video reference.
 
 ### Real recordings, hand-tapped ground truth
 
-51 recordings in `samples/real`, 964 tapped repetitions, three of them a phone left
+56 recordings in `samples/real`, 1014 tapped repetitions, three of them a phone left
 motionless. Every set carries a tap at the top and at the bottom of each repetition, put
-in while moving. The counter was developed on the first 38; the last 13 were recorded
+in while moving. The counter was developed on the first 38; the last 18 were recorded
 after it had settled and never used to choose anything.
 
-| total error | 38 sets, 746 reps | holdout, 13 sets, 218 reps |
+| total error | 38 sets, 746 reps | holdout, 18 sets, 268 reps |
 |---|---|---|
-| what the phone counted at the time | 129 (17.3 %), peak detection | 14 (6.4 %), velocity lobes |
-| velocity lobes, offline over the whole set | 58 (7.8 %) | 24 (11.0 %) |
-| velocity lobes, as the app counts now | **17 (2.3 %)** | **12 (5.5 %)** |
+| what the phone counted at the time | 129 (17.3 %), peak detection | 15 (5.6 %), velocity lobes |
+| velocity lobes, offline over the whole set | 58 (7.8 %) | 25 (9.3 %) |
+| velocity lobes, as the app counts now | **17 (2.3 %)** | **13 (4.9 %)** |
 
 The holdout column is the honest one. On sets it had not seen the error more than
 doubled: 2.3 % is what these rules achieve on the recordings that shaped them. Over all
-51, 29 errors, 3.0 %; largest single error 4.
+56, 30 errors, 3.0 %; largest single error 4.
 
 The last line is the one that matters, and it is the one that was unmeasurable until
 `repper.streaming` existed. The offline pipeline sees a whole set at once; the counter on
@@ -227,7 +227,7 @@ test/real/               real recordings with hand counts, gzipped: the 189 s se
                          that found the length dependence, and the 102 s still
                          recording that the idle guard is tested against
 test/streaming_pins.json what both streaming counters must count
-samples/real/            51 recordings with hand-tapped ground truth, and what
+samples/real/            56 recordings with hand-tapped ground truth, and what
                          each one broke
 ```
 
@@ -265,11 +265,11 @@ to be better than the detector it judges.
 Each counted repetition also carries how far the load moved over it — the integral of
 its velocity lobe, which is a distance because the signal is an acceleration. The main
 screen shows the set's median and how unevenly it held that range, and the history keeps
-the per-repetition figures with the set. Treat the centimetres as an estimate: the
-gravity offset is a median and the drift comes out with a polynomial, so the absolute
-scale carries whatever those two leave behind, and no stack travel has been measured to
-check it against. The ratios within one set are the solid part, and they are what
-`travel_frac` already counts on.
+the per-repetition figures with the set. Against five sets moved over a measured 10 to
+60 cm the set's median lands within 12 %, single repetitions mostly within 15 %. That
+holds because each repetition's distance is re-read by every later analysis that sees
+its lobe whole, and the reading farthest from the window's edges is kept; read once at
+the moment of commit, as it first was, it missed by up to 56 % on a set's median.
 
 Settings exports the whole history as one file. The way back in:
 
@@ -295,7 +295,7 @@ as soon as the wrist drops. It can also mark repetitions by hand, like the phone
    measured against either a generator or a human tapping a screen. Three machines,
    filmed in parallel, annotated in Kinovea.
 
-2. **A second device and a second body.** All 51 recordings come from one person and one
+2. **A second device and a second body.** All 56 recordings come from one person and one
    iPhone. Nothing here shows the thresholds survive a different sensor.
 
 3. **Three ways the counter still miscounts**, all found on the holdout, none fixed.
@@ -305,9 +305,9 @@ as soon as the wrist drops. It can also mark repetitions by hand, like the phone
    tolerance. The first window of a set slower than about ten seconds a repetition
    counts wobbles. Each is described, with what was tried, in `samples/real/README.md`.
 
-4. **The distance per repetition is unverified.** Two analyses of the same data put it
-   at 0.6 to 1.7 times each other at ordinary tempo, and the app's figure is about half
-   the other's on slow sets. No stack travel has been measured against either.
+4. **Measured travel on short sets only.** The five sets with a measured distance are
+   all shorter than the 60 s window. On longer sets the distance is checked against the
+   whole-set analysis alone, not against a measurement.
 
 5. **Phase bounds**, the +0.25 s concentric bias.
 
